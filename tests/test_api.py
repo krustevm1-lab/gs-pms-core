@@ -1,6 +1,8 @@
 import os
 
 os.environ.setdefault("GS_PMS_DATABASE_URL", "sqlite:///./.test_gs_pms.db")
+os.environ.setdefault("APP_PASSWORD", "test-password")
+os.environ.setdefault("SESSION_SECRET", "test-secret-not-for-production")
 
 import pytest
 from fastapi.testclient import TestClient
@@ -34,6 +36,7 @@ def client():
     app.dependency_overrides[get_session] = override_get_session
 
     with TestClient(app) as test_client:
+        test_client.post("/auth/login", json={"password": "test-password"})
         yield test_client
 
     app.dependency_overrides.clear()

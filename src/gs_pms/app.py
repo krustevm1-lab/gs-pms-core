@@ -1,10 +1,15 @@
 from contextlib import asynccontextmanager
+from pathlib import Path
 
-from fastapi import FastAPI
+from dotenv import load_dotenv
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from gs_pms.api.deps import init_and_seed_if_empty
-from gs_pms.api.routers import apartments, dashboard, kamm_review, reservations
+load_dotenv(Path(__file__).resolve().parents[2] / ".env")
+
+from gs_pms.api.auth import require_auth  # noqa: E402
+from gs_pms.api.deps import init_and_seed_if_empty  # noqa: E402
+from gs_pms.api.routers import apartments, auth, dashboard, kamm_review, reservations  # noqa: E402
 
 
 @asynccontextmanager
@@ -20,12 +25,16 @@ app.add_middleware(
     allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
     allow_methods=["*"],
     allow_headers=["*"],
+    allow_credentials=True,
 )
 
-app.include_router(apartments.router)
-app.include_router(reservations.router)
-app.include_router(kamm_review.router)
-app.include_router(dashboard.router)
+app.include_router(auth.router)
+
+_protected = [Depends(require_auth)]
+app.include_router(apartments.router, dependencies=_protected)
+app.include_router(reservations.router, dependencies=_protected)
+app.include_router(kamm_review.router, dependencies=_protected)
+app.include_router(dashboard.router, dependencies=_protected)
 
 
 @app.get("/health")

@@ -22,6 +22,7 @@ class ApiError extends Error {
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${BASE_URL}${path}`, {
     headers: { "Content-Type": "application/json" },
+    credentials: "include",
     ...init,
   });
 
@@ -31,6 +32,18 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   }
 
   return response.json() as Promise<T>;
+}
+
+export function login(password: string): Promise<{ authenticated: boolean }> {
+  return request("/auth/login", { method: "POST", body: JSON.stringify({ password }) });
+}
+
+export function logout(): Promise<{ authenticated: boolean }> {
+  return request("/auth/logout", { method: "POST" });
+}
+
+export function getSession(): Promise<{ authenticated: boolean }> {
+  return request("/auth/session");
 }
 
 export function getApartments(): Promise<Apartment[]> {

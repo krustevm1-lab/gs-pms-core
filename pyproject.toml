@@ -9,6 +9,7 @@ dependencies = [
     "uvicorn>=0.29",
     "pydantic>=2.6",
     "icalendar>=5.0",
+    "python-dotenv>=1.0",
 ]
 
 [project.optional-dependencies]

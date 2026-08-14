@@ -1,0 +1,183 @@
+from __future__ import annotations
+
+import datetime
+import uuid
+
+from sqlalchemy import (
+    DateTime,
+    Enum,
+    ForeignKey,
+    String,
+    Table,
+    UniqueConstraint,
+    Column,
+)
+from sqlalchemy.orm import (
+    DeclarativeBase,
+    Mapped,
+    mapped_column,
+    relationship,
+)
+
+from gs_pms.domain.enums import (
+    Channel,
+    OwnershipModel,
+    ReservationStatus,
+    SharedDecision,
+)
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+def _uuid() -> str:
+    return str(uuid.uuid4())
+
+
+def _utcnow() -> datetime.datetime:
+    return datetime.datetime.now(datetime.timezone.utc)
+
+
+shared_inventory_apartments = Table(
+    "shared_inventory_apartments",
+    Base.metadata,
+    Column("shared_inventory_group_id", ForeignKey("shared_inventory_groups.id"), primary_key=True),
+    Column("apartment_id", ForeignKey("apartments.id"), primary_key=True),
+)
+
+
+class Organization(Base):
+    __tablename__ = "organizations"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=_uuid)
+    name: Mapped[str] = mapped_column(String, unique=True)
+    ownership_model: Mapped[OwnershipModel] = mapped_column(Enum(OwnershipModel))
+
+    apartments: Mapped[list["Apartment"]] = relationship(back_populates="organization")
+
+
+class Apartment(Base):
+    __tablename__ = "apartments"
+    __table_args__ = (UniqueConstraint("code", name="uq_apartment_code"),)
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=_uuid)
+    code: Mapped[str] = mapped_column(String, index=True)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"))
+
+    organization: Mapped[Organization] = relationship(back_populates="apartments")
+    channel_listings: Mapped[list["ChannelListing"]] = relationship(back_populates="apartment")
+    reservations: Mapped[list["Reservation"]] = relationship(back_populates="apartment")
+
+    def __repr__(self) -> str:  # pragma: no cover
+        return f"Apartment(code={self.code!r})"
+
+
+class ChannelListing(Base):
+    __tablename__ = "channel_listings"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=_uuid)
+    apartment_id: Mapped[str] = mapped_column(ForeignKey("apartments.id"))
+    channel: Mapped[Channel] = mapped_column(Enum(Channel))
+    external_listing_id: Mapped[str | None] = mapped_column(String, nullable=True)
+    active: Mapped[bool] = mapped_column(default=True)
+    feed_url: Mapped[str | None] = mapped_column(String, nullable=True)
+
+    apartment: Mapped[Apartment] = relationship(back_populates="channel_listings")
+
+
+class Guest(Base):
+    __tablename__ = "guests"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=_uuid)
+    full_name: Mapped[str | None] = mapped_column(String, nullable=True)
+    phone: Mapped[str | None] = mapped_column(String, nullable=True)
+    email: Mapped[str | None] = mapped_column(String, nullable=True)
+
+
+class Reservation(Base):
+    __tablename__ = "reservations"
+    __table_args__ = (
+        UniqueConstraint(
+            "channel", "external_reservation_id", name="uq_reservation_external_id"
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=_uuid)
+
+    apartment_id: Mapped[str] = mapped_column(ForeignKey("apartments.id"))
+    channel: Mapped[Channel] = mapped_column(Enum(Channel))
+    external_reservation_id: Mapped[str | None] = mapped_column(String, nullable=True)
+
+    guest_id: Mapped[str | None] = mapped_column(ForeignKey("guests.id"), nullable=True)
+
+    check_in: Mapped[datetime.date] = mapped_column()
+    check_out: Mapped[datetime.date] = mapped_column()
+
+    status: Mapped[ReservationStatus] = mapped_column(
+        Enum(ReservationStatus), default=ReservationStatus.ACTIVE
+    )
+
+    negotiated_by: Mapped[str | None] = mapped_column(String, nullable=True)
+    notes: Mapped[str | None] = mapped_column(String, nullable=True)
+
+    shared_inventory_group_id: Mapped[str | None] = mapped_column(
+        ForeignKey("shared_inventory_groups.id"), nullable=True
+    )
+
+    created_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    updated_at: Mapped[datetime.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, onupdate=_utcnow
+    )
+    cancelled_at: Mapped[datetime.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+    apartment: Mapped[Apartment] = relationship(back_populates="reservations")
+
+    def __repr__(self) -> str:  # pragma: no cover
+        return (
+            f"Reservation(apartment={self.apartment_id!r}, "
+            f"{self.check_in}->{self.check_out}, status={self.status})"
+        )
+
+
+class SharedInventoryGroup(Base):
+    __tablename__ = "shared_inventory_groups"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=_uuid)
+    code: Mapped[str] = mapped_column(String, unique=True)
+    channel: Mapped[Channel] = mapped_column(Enum(Channel))
+
+    apartments: Mapped[list[Apartment]] = relationship(secondary=shared_inventory_apartments)
+
+
+class SharedQueueItem(Base):
+    __tablename__ = "shared_queue_items"
+    __table_args__ = (
+        UniqueConstraint(
+            "shared_inventory_group_id",
+            "external_event_id",
+            name="uq_shared_queue_external_event",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=_uuid)
+    shared_inventory_group_id: Mapped[str] = mapped_column(
+        ForeignKey("shared_inventory_groups.id")
+    )
+    external_event_id: Mapped[str] = mapped_column(String)
+
+    check_in: Mapped[datetime.date] = mapped_column()
+    check_out: Mapped[datetime.date] = mapped_column()
+    raw_summary: Mapped[str | None] = mapped_column(String, nullable=True)
+
+    decision: Mapped[SharedDecision | None] = mapped_column(Enum(SharedDecision), nullable=True)
+    assigned_apartment_id: Mapped[str | None] = mapped_column(
+        ForeignKey("apartments.id"), nullable=True
+    )
+    resolved_reservation_id: Mapped[str | None] = mapped_column(
+        ForeignKey("reservations.id"), nullable=True
+    )
+
+    created_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)

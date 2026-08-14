@@ -25,7 +25,14 @@ and tested. No UI, no API wiring beyond a health check, no importers yet.
   created; two or more free → `REVIEW`, operator must choose explicitly. A shared event can never
   produce more than one physical reservation.
 - `src/gs_pms/seed.py` — seeds the confirmed 17-apartment portfolio (11 AMM + 6 KAMM, A54 active).
-- `tests/` — pytest suite proving the rules above, including the full G2/G6 four-case matrix.
+- `src/gs_pms/importers/ical.py` — iCal importer for single-apartment Booking/Airbnb feeds. Parses
+  VEVENTs, syncs each one through `upsert_reservation_from_external`, and reconciles cancellations
+  when Booking/Airbnb just drop an event from the feed instead of marking it `STATUS:CANCELLED`.
+  Removal-based cancellation is capped by a safety threshold (`max_unexplained_cancellations`,
+  default 5) — if more reservations than that vanish from one sync, it's treated as a likely bad/
+  partial feed fetch and reported as a warning instead of mass-cancelling real reservations.
+- `tests/` — pytest suite proving the rules above, including the full G2/G6 four-case matrix and
+  the iCal importer's idempotency, cancellation, and safety-threshold behavior.
 
 ## Why these rules
 
@@ -44,7 +51,10 @@ python -m venv .venv
 
 ## Next steps
 
-- Sync/import layer: iCal + Booking Gmail importers writing through `upsert_reservation_from_external`.
+- Shared iCal queue ingestion for `AIRBNB-G2-G6` (parse the shared feed into `SharedQueueItem` rows,
+  then run `shared_inventory.evaluate_shared_assignment` — separate from the single-apartment path
+  above since the apartment isn't known until assignment).
+- Booking Gmail importer, for reservation detail iCal can't provide (and the only signal for KAMM).
 - KAMM apartment matching (shared Booking property `13885890`, no per-unit iCal — needs Gmail-based
   matching, conservative fallback to `UNMATCHED/REVIEW`).
 - API layer (FastAPI routers) over the domain services.

@@ -166,7 +166,7 @@ export default function Calendar() {
               ×
             </button>
             <h2>{selected.apartment_code}</h2>
-            <p className="pill">{selected.channel}</p>
+            <p className={`channel-badge channel-badge-${selected.channel}`}>{selected.channel}</p>
             <dl className="details-list">
               <dt>Check-in</dt>
               <dd>{selected.check_in}</dd>

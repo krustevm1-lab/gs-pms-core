@@ -186,7 +186,9 @@ export default function Reservations() {
               {reservations.map((r) => (
                 <tr key={r.id} className={r.status === "CANCELLED" ? "muted" : ""}>
                   <td>{r.apartment_code}</td>
-                  <td>{r.channel}</td>
+                  <td>
+                    <span className={`channel-badge channel-badge-${r.channel}`}>{r.channel}</span>
+                  </td>
                   <td>{r.check_in}</td>
                   <td>{r.check_out}</td>
                   <td>

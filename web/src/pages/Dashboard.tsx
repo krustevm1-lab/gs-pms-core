@@ -88,8 +88,8 @@ function ReservationMiniList({
       {items.map((r) => (
         <li key={r.id}>
           <strong>{r.apartment_code}</strong>
-          <span className="pill">{r.channel}</span>
-          {showDate && <span>{r.check_in}</span>}
+          <span className={`channel-badge channel-badge-${r.channel}`}>{r.channel}</span>
+          {showDate && <span className="subtitle">{r.check_in}</span>}
         </li>
       ))}
     </ul>

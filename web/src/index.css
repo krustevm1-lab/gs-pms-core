@@ -1,6 +1,26 @@
 :root {
   font-family: "Segoe UI", system-ui, sans-serif;
   color-scheme: light;
+
+  /* Ink & chrome tokens */
+  --ink-primary: #0b0b0b;
+  --ink-secondary: #52514e;
+  --ink-muted: #898781;
+  --surface: #fcfcfb;
+  --page: #f4f6fb;
+  --gridline: #e3e2da;
+  --border: rgba(11, 11, 11, 0.1);
+
+  /* Categorical channel identity - fixed order, never reassigned by filters.
+     Slots 1-3 of the validated 8-hue palette (CVD-safe as a triple, both modes). */
+  --ch-booking: #2a78d6; /* slot 1: blue */
+  --ch-airbnb: #eb6834; /* slot 2: orange */
+  --ch-direct: #1baf7a; /* slot 3: aqua */
+
+  /* Status (reserved, never reused for a channel) */
+  --status-good: #0ca30c;
+  --status-warning: #fab219;
+  --status-critical: #d03b3b;
 }
 
 * {
@@ -9,8 +29,8 @@
 
 body {
   margin: 0;
-  background: #f4f6fb;
-  color: #1a1f36;
+  background: var(--page);
+  color: var(--ink-primary);
 }
 
 .shell {
@@ -69,7 +89,7 @@ body {
   align-items: center;
   justify-content: center;
   height: 100vh;
-  color: #667;
+  color: var(--ink-secondary);
 }
 
 .login-shell {
@@ -81,7 +101,7 @@ body {
 }
 
 .login-card {
-  background: #fff;
+  background: var(--surface);
   border-radius: 12px;
   padding: 32px 28px;
   width: 320px;
@@ -101,7 +121,7 @@ body {
   flex-direction: column;
   gap: 4px;
   font-size: 12px;
-  color: #555;
+  color: var(--ink-secondary);
 }
 
 .content {
@@ -115,22 +135,24 @@ body {
 h1 {
   font-size: 22px;
   margin-bottom: 4px;
+  letter-spacing: -0.01em;
 }
 
 h2 {
-  font-size: 16px;
-  margin: 0 0 8px;
+  font-size: 15px;
+  margin: 0 0 10px;
+  color: var(--ink-primary);
 }
 
 .subtitle {
-  color: #667;
+  color: var(--ink-secondary);
   font-size: 13px;
   margin-top: 0;
 }
 
 .card {
-  background: #fff;
-  border: 1px solid #e3e7f1;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 10px;
   padding: 18px 20px;
   margin-bottom: 20px;
@@ -157,13 +179,39 @@ h2 {
 }
 
 .pill-active {
-  background: #e4f7ec;
-  color: #1c7c4c;
+  background: color-mix(in srgb, var(--status-good) 14%, white);
+  color: color-mix(in srgb, var(--status-good) 65%, black);
 }
 
 .pill-cancelled {
-  background: #fbeaea;
-  color: #a33;
+  background: color-mix(in srgb, var(--status-critical) 14%, white);
+  color: color-mix(in srgb, var(--status-critical) 68%, black);
+}
+
+/* Channel badges: tint background + shade text, same treatment as the
+   status pills above but keyed to the fixed categorical channel colors. */
+.channel-badge {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.channel-badge-DIRECT {
+  background: color-mix(in srgb, var(--ch-direct) 16%, white);
+  color: color-mix(in srgb, var(--ch-direct) 72%, black);
+}
+
+.channel-badge-BOOKING {
+  background: color-mix(in srgb, var(--ch-booking) 14%, white);
+  color: color-mix(in srgb, var(--ch-booking) 65%, black);
+}
+
+.channel-badge-AIRBNB {
+  background: color-mix(in srgb, var(--ch-airbnb) 16%, white);
+  color: color-mix(in srgb, var(--ch-airbnb) 60%, black);
 }
 
 .chip-row {
@@ -173,8 +221,8 @@ h2 {
 }
 
 .chip {
-  background: #f4f6fb;
-  border: 1px solid #dde3f2;
+  background: var(--page);
+  border: 1px solid var(--gridline);
   border-radius: 6px;
   padding: 4px 10px;
   font-size: 13px;
@@ -193,7 +241,7 @@ h2 {
   flex-direction: column;
   gap: 4px;
   font-size: 12px;
-  color: #555;
+  color: var(--ink-secondary);
 }
 
 input,
@@ -202,6 +250,7 @@ select {
   border: 1px solid #d3d8e6;
   border-radius: 6px;
   font-size: 14px;
+  font-family: inherit;
 }
 
 button.primary {
@@ -223,7 +272,7 @@ button.primary:hover {
 .link-button {
   background: none;
   border: none;
-  color: #a33;
+  color: color-mix(in srgb, var(--status-critical) 80%, black);
   cursor: pointer;
   font-size: 13px;
   padding: 0;
@@ -239,11 +288,17 @@ th,
 td {
   text-align: left;
   padding: 8px 6px;
-  border-bottom: 1px solid #edf0f7;
+  border-bottom: 1px solid var(--gridline);
+}
+
+/* Numeric table columns (dates) read better with tabular figures. */
+td:nth-child(3),
+td:nth-child(4) {
+  font-variant-numeric: tabular-nums;
 }
 
 tr.muted td {
-  color: #999;
+  color: var(--ink-muted);
 }
 
 .error {
@@ -265,8 +320,8 @@ tr.muted td {
 }
 
 .stat-card {
-  background: #fff;
-  border: 1px solid #e3e7f1;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 10px;
   padding: 14px 16px;
   display: flex;
@@ -277,20 +332,23 @@ tr.muted td {
 
 .stat-card span {
   font-size: 12px;
-  color: #667;
+  color: var(--ink-secondary);
 }
 
 .stat-card strong {
-  font-size: 26px;
+  font-size: 28px;
+  font-weight: 600;
+  color: var(--ink-primary);
+  line-height: 1.1;
 }
 
 .stat-card-warning {
-  border-color: #f2c2a0;
-  background: #fff7ef;
+  border-color: color-mix(in srgb, var(--status-warning) 55%, transparent);
+  background: color-mix(in srgb, var(--status-warning) 10%, white);
 }
 
 .stat-card-warning strong {
-  color: #b3600e;
+  color: color-mix(in srgb, var(--status-warning) 65%, black);
 }
 
 a:has(> .stat-card) {
@@ -302,6 +360,12 @@ a:has(> .stat-card) {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 20px;
+}
+
+@media (max-width: 760px) {
+  .two-col {
+    grid-template-columns: 1fr;
+  }
 }
 
 .mini-list {
@@ -319,7 +383,20 @@ a:has(> .stat-card) {
   gap: 10px;
   font-size: 13px;
   padding: 6px 0;
-  border-bottom: 1px solid #f0f2f9;
+  border-bottom: 1px solid var(--gridline);
+}
+
+.mini-list li:last-child {
+  border-bottom: none;
+}
+
+.mini-list strong {
+  min-width: 40px;
+}
+
+.mini-list .subtitle {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Calendar */
@@ -337,48 +414,72 @@ a:has(> .stat-card) {
   gap: 10px;
 }
 
+.month-nav strong {
+  min-width: 72px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
 .month-nav button.secondary {
-  background: #eef1fb;
-  border: none;
+  background: var(--page);
+  border: 1px solid var(--gridline);
   border-radius: 6px;
   width: 28px;
   height: 28px;
   cursor: pointer;
   font-size: 14px;
+  color: var(--ink-secondary);
 }
 
+.month-nav button.secondary:hover {
+  background: #eef1fb;
+  color: var(--ink-primary);
+}
+
+/* Legend: swatch dot + text label, never color-alone identity. */
 .legend {
   display: flex;
-  gap: 10px;
+  gap: 14px;
   margin-left: auto;
-  font-size: 11px;
+  font-size: 12px;
+  color: var(--ink-secondary);
 }
 
+/* Text stays a neutral ink token; only the dot carries channel identity -
+   "text never wears the data color" applies to the label, not the swatch. */
 .legend-item {
-  padding: 3px 8px;
-  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+.legend-item::before {
+  content: "";
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--dot-color);
 }
 
 .legend-DIRECT {
-  background: #e4f7ec;
-  color: #1c7c4c;
+  --dot-color: var(--ch-direct);
 }
 
 .legend-BOOKING {
-  background: #e7edff;
-  color: #2645c7;
+  --dot-color: var(--ch-booking);
 }
 
 .legend-AIRBNB {
-  background: #ffe9ec;
-  color: #c23a5a;
+  --dot-color: var(--ch-airbnb);
 }
 
 .calendar-scroll {
   overflow-x: auto;
-  background: #fff;
-  border: 1px solid #e3e7f1;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 10px;
 }
 
@@ -390,10 +491,21 @@ a:has(> .stat-card) {
 
 .calendar-table th,
 .calendar-table td {
-  border: 1px solid #eef0f7;
+  border: 1px solid var(--gridline);
   padding: 4px;
   text-align: center;
   min-width: 40px;
+  color: var(--ink-secondary);
+}
+
+.calendar-table thead th {
+  color: var(--ink-primary);
+  font-weight: 600;
+  padding: 8px 4px;
+  background: var(--surface);
+  position: sticky;
+  top: 0;
+  z-index: 1;
 }
 
 .calendar-date-col {
@@ -403,6 +515,12 @@ a:has(> .stat-card) {
   text-align: left !important;
   padding-left: 8px !important;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  z-index: 1;
+}
+
+.calendar-table thead th.calendar-date-col {
+  z-index: 2;
 }
 
 .calendar-table tr.weekend td,
@@ -414,6 +532,9 @@ a:has(> .stat-card) {
   padding: 2px;
 }
 
+/* Occupancy blocks are solid fills - the mark-fill exception to "text never
+   wears the data color": white text picked for legibility on a saturated
+   fill, not the channel hue itself. */
 .occupancy-block {
   width: 100%;
   height: 24px;
@@ -423,20 +544,25 @@ a:has(> .stat-card) {
   font-weight: 700;
   font-size: 11px;
   color: #fff;
+  transition: filter 0.1s ease;
+}
+
+.occupancy-block:hover {
+  filter: brightness(1.08);
 }
 
 .occupancy-block.legend-DIRECT {
-  background: #2e9e63;
+  background: var(--ch-direct);
   color: #fff;
 }
 
 .occupancy-block.legend-BOOKING {
-  background: #3a4ff0;
+  background: var(--ch-booking);
   color: #fff;
 }
 
 .occupancy-block.legend-AIRBNB {
-  background: #d8446a;
+  background: var(--ch-airbnb);
   color: #fff;
 }
 
@@ -453,11 +579,12 @@ a:has(> .stat-card) {
 }
 
 .modal {
-  background: #fff;
+  background: var(--surface);
   border-radius: 10px;
   padding: 24px;
   min-width: 280px;
   position: relative;
+  box-shadow: 0 16px 48px rgba(10, 14, 30, 0.2);
 }
 
 .modal-close {
@@ -468,21 +595,23 @@ a:has(> .stat-card) {
   border: none;
   font-size: 18px;
   cursor: pointer;
+  color: var(--ink-secondary);
 }
 
 .details-list {
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: 4px 12px;
+  gap: 6px 12px;
   font-size: 13px;
   margin-top: 10px;
 }
 
 .details-list dt {
-  color: #667;
+  color: var(--ink-secondary);
 }
 
 .details-list dd {
   margin: 0;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }

@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from gs_pms.api.deps import init_and_seed_if_empty
-from gs_pms.api.routers import apartments, kamm_review, reservations
+from gs_pms.api.routers import apartments, dashboard, kamm_review, reservations
 
 
 @asynccontextmanager
@@ -25,6 +25,7 @@ app.add_middleware(
 app.include_router(apartments.router)
 app.include_router(reservations.router)
 app.include_router(kamm_review.router)
+app.include_router(dashboard.router)
 
 
 @app.get("/health")

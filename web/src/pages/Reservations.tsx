@@ -23,7 +23,7 @@ export default function Reservations() {
 
   function refresh(apartmentId: string) {
     setLoading(true);
-    getReservations(apartmentId || undefined)
+    getReservations({ apartmentId: apartmentId || undefined })
       .then(setReservations)
       .catch((err) => setError(err instanceof Error ? err.message : "Failed to load reservations."))
       .finally(() => setLoading(false));

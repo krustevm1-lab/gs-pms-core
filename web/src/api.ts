@@ -1,5 +1,6 @@
 import type {
   Apartment,
+  DashboardSummary,
   Reservation,
   ReservationCreateInput,
   UnmatchedImportItem,
@@ -36,9 +37,18 @@ export function getApartments(): Promise<Apartment[]> {
   return request("/apartments");
 }
 
-export function getReservations(apartmentId?: string): Promise<Reservation[]> {
-  const query = apartmentId ? `?apartment_id=${encodeURIComponent(apartmentId)}` : "";
-  return request(`/reservations${query}`);
+export function getReservations(options?: {
+  apartmentId?: string;
+  fromDate?: string;
+  toDate?: string;
+}): Promise<Reservation[]> {
+  const params = new URLSearchParams();
+  if (options?.apartmentId) params.set("apartment_id", options.apartmentId);
+  if (options?.fromDate) params.set("from_date", options.fromDate);
+  if (options?.toDate) params.set("to_date", options.toDate);
+
+  const query = params.toString();
+  return request(`/reservations${query ? `?${query}` : ""}`);
 }
 
 export function createReservation(input: ReservationCreateInput): Promise<Reservation> {
@@ -61,6 +71,10 @@ export function resolveUnmatchedKammItem(
     method: "POST",
     body: JSON.stringify(input),
   });
+}
+
+export function getDashboardSummary(): Promise<DashboardSummary> {
+  return request("/dashboard/summary");
 }
 
 export { ApiError };

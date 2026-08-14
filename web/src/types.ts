@@ -59,3 +59,13 @@ export type ApiConflictDetail = {
   message: string;
   conflicting_reservation_ids: string[];
 };
+
+export type DashboardSummary = {
+  today: string;
+  arrivals_today: Reservation[];
+  departures_today: Reservation[];
+  in_house: Reservation[];
+  upcoming_arrivals: Reservation[];
+  active_reservation_count: number;
+  pending_kamm_review_count: number;
+};

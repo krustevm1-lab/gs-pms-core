@@ -41,10 +41,10 @@ export default function KammReview() {
   }
 
   function updateDraft(id: string, patch: Partial<{ apartment_id: string; check_in: string; check_out: string }>) {
-    setDrafts((prev) => ({
-      ...prev,
-      [id]: { apartment_id: "", check_in: "", check_out: "", ...prev[id], ...patch },
-    }));
+    setDrafts((prev) => {
+      const base = prev[id] ?? { apartment_id: "", check_in: "", check_out: "" };
+      return { ...prev, [id]: { ...base, ...patch } };
+    });
   }
 
   async function resolve(item: UnmatchedImportItem) {

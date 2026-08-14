@@ -13,7 +13,7 @@ from gs_pms.domain.models import Reservation
 router = APIRouter(prefix="/reservations", tags=["reservations"])
 
 
-def _to_out(reservation: Reservation) -> ReservationOut:
+def reservation_to_out(reservation: Reservation) -> ReservationOut:
     return ReservationOut(
         id=reservation.id,
         apartment_id=reservation.apartment_id,
@@ -54,7 +54,7 @@ def list_reservations(
 
     reservations = session.execute(stmt).scalars().all()
 
-    return [_to_out(reservation) for reservation in reservations]
+    return [reservation_to_out(reservation) for reservation in reservations]
 
 
 @router.post("", response_model=ReservationOut, status_code=201)
@@ -84,7 +84,7 @@ def create_reservation_endpoint(
             },
         ) from exc
 
-    return _to_out(reservation)
+    return reservation_to_out(reservation)
 
 
 @router.post("/{reservation_id}/cancel", response_model=ReservationOut)
@@ -99,4 +99,4 @@ def cancel_reservation_endpoint(
     cancel_reservation(session, reservation, reason="Cancelled via API.")
     session.commit()
 
-    return _to_out(reservation)
+    return reservation_to_out(reservation)

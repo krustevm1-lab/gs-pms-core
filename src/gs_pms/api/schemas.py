@@ -74,3 +74,13 @@ class ResolveUnmatchedImportIn(BaseModel):
     apartment_id: str
     check_in: datetime.date | None = None
     check_out: datetime.date | None = None
+
+
+class DashboardSummaryOut(BaseModel):
+    today: datetime.date
+    arrivals_today: list[ReservationOut]
+    departures_today: list[ReservationOut]
+    in_house: list[ReservationOut]
+    upcoming_arrivals: list[ReservationOut]
+    active_reservation_count: int
+    pending_kamm_review_count: int

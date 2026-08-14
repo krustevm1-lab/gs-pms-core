@@ -8,10 +8,10 @@ production data.
 
 ## Status
 
-Domain model, database, deterministic reservation engine, iCal + KAMM importers, a FastAPI layer,
-and a minimal React UI are built and tested end-to-end (verified live in a browser, not just unit
-tests). Still missing: auth, audit log, G2/G6 shared-queue ingestion, Gmail connectivity, and any
-real design polish on the UI.
+Domain model, database, deterministic reservation engine, iCal + KAMM importers, a dashboard
+service, a FastAPI layer, and a React UI (Dashboard, Calendar, Reservations, Apartments, KAMM
+Review) are built and tested end-to-end — verified live in a browser, not just unit tests. Still
+missing: auth, audit log, G2/G6 shared-queue ingestion, Gmail connectivity, and real visual design.
 
 ## What's here
 
@@ -49,13 +49,21 @@ real design polish on the UI.
   a specific apartment number — several units share a category — so this only matches when an
   apartment code appears unambiguously in the text. Not wired into the automated email pipeline,
   since the notification email itself never contains a room-type label to match against.
+- `src/gs_pms/dashboard.py` — arrivals/departures/in-house/upcoming-arrivals/pending-KAMM-review,
+  computed from the same `[check_in, check_out)` rule as everything else (a checkout-day reservation
+  is not "in house").
 - `src/gs_pms/api/` — FastAPI layer over the domain services: `/apartments`, `/reservations`
-  (list/create/cancel, 409 on conflict), `/kamm/unmatched` (list/resolve). Seeds the portfolio on
-  first run if the database is empty. CORS is open to the local Vite dev server only.
-- `web/` — a minimal React + Vite + TypeScript UI: Reservations (create/list/cancel, with the
-  conflict error surfaced from the API), Apartments (grouped by organization), and KAMM Review
-  (the actual operator workflow for `UnmatchedImportItem`s — pick an apartment and dates, with a
-  link straight to the Booking extranet). Functional, not yet visually polished.
+  (list/create/cancel, 409 on conflict, `from_date`/`to_date` range filtering for the calendar view),
+  `/kamm/unmatched` (list/resolve), `/dashboard/summary`. Seeds the portfolio on first run if the
+  database is empty. CORS is open to the local Vite dev server only.
+- `web/` — a React + Vite + TypeScript UI: **Dashboard** (today's arrivals/departures/in-house,
+  upcoming arrivals, KAMM review count), **Calendar** (month grid, apartments as columns/dates as
+  rows like a real property calendar, click a block for reservation details), **Reservations**
+  (create/list/cancel, with the conflict error surfaced from the API), **Apartments** (grouped by
+  organization), and **KAMM Review** (the actual operator workflow for `UnmatchedImportItem`s — pick
+  an apartment and dates, with a link straight to the Booking extranet). Functional, not yet
+  visually polished — see [gs-pms-frontend](https://gs-pms-frontend.vercel.app) for the level of
+  design polish this should eventually reach.
 - `tests/` — pytest suite proving the rules above, including the full G2/G6 four-case matrix, the
   iCal importer's idempotency/cancellation/safety-threshold behavior, the KAMM pipeline against the
   real notification email format, and the API layer end-to-end (`test_api.py`).

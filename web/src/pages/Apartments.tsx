@@ -30,8 +30,14 @@ export default function Apartments() {
 
       {[...byOrg.entries()].map(([orgName, list]) => (
         <section key={orgName} className="card">
-          <h2>{orgName}</h2>
-          <span className="pill">{list[0].organization.ownership_model}</span>
+          <div className="row-between">
+            <div>
+              <p className="eyebrow">Organization</p>
+              <h2>{orgName}</h2>
+            </div>
+            <span className="pill">{list[0].organization.ownership_model}</span>
+          </div>
+          <p className="subtitle">{list.length} apartments</p>
           <div className="chip-row">
             {list.map((apartment) => (
               <span className="chip" key={apartment.id}>

@@ -150,6 +150,26 @@ h2 {
   margin-top: 0;
 }
 
+.eyebrow {
+  color: var(--ink-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  margin: 0 0 4px;
+}
+
+.link {
+  color: #2c3fd0;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -186,6 +206,16 @@ h2 {
 .pill-cancelled {
   background: color-mix(in srgb, var(--status-critical) 14%, white);
   color: color-mix(in srgb, var(--status-critical) 68%, black);
+}
+
+.pill-pending {
+  background: color-mix(in srgb, var(--status-warning) 18%, white);
+  color: color-mix(in srgb, var(--status-warning) 60%, black);
+}
+
+.pill-resolved {
+  background: color-mix(in srgb, var(--status-good) 14%, white);
+  color: color-mix(in srgb, var(--status-good) 65%, black);
 }
 
 /* Channel badges: tint background + shade text, same treatment as the
@@ -227,6 +257,7 @@ h2 {
   padding: 4px 10px;
   font-size: 13px;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .form-grid {
@@ -251,6 +282,13 @@ select {
   border-radius: 6px;
   font-size: 14px;
   font-family: inherit;
+}
+
+input:focus-visible,
+select:focus-visible,
+button:focus-visible {
+  outline: 2px solid #5b7cfa;
+  outline-offset: 1px;
 }
 
 button.primary {
@@ -289,6 +327,18 @@ td {
   text-align: left;
   padding: 8px 6px;
   border-bottom: 1px solid var(--gridline);
+}
+
+th {
+  color: var(--ink-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+tbody tr:hover td {
+  background: #f7f8fc;
 }
 
 /* Numeric table columns (dates) read better with tabular figures. */

@@ -83,7 +83,9 @@ export default function KammReview() {
       {loading ? (
         <p>Loading…</p>
       ) : items.length === 0 ? (
-        <p className="subtitle">Nothing pending.</p>
+        <section className="card">
+          <p className="subtitle">Nothing pending — every KAMM notification has been resolved.</p>
+        </section>
       ) : (
         items.map((item) => {
           const draft = draftFor(item);
@@ -91,11 +93,15 @@ export default function KammReview() {
             <section className="card" key={item.id}>
               <div className="row-between">
                 <div>
+                  <p className="eyebrow">KAMM · Booking</p>
                   <strong>Reservation {item.external_reservation_id}</strong>
+                  <span className="pill pill-pending" style={{ marginLeft: 8 }}>
+                    PENDING
+                  </span>
                   <p className="subtitle">{item.reason}</p>
                 </div>
                 {item.extranet_url && (
-                  <a href={item.extranet_url} target="_blank" rel="noreferrer">
+                  <a className="link" href={item.extranet_url} target="_blank" rel="noreferrer">
                     Open in Booking extranet →
                   </a>
                 )}
@@ -118,7 +124,7 @@ export default function KammReview() {
                 </label>
 
                 <label>
-                  Check-in
+                  Check-in {item.check_in && <span title="From the email subject - not confirmed">(unconfirmed hint)</span>}
                   <input
                     type="date"
                     value={draft.check_in}

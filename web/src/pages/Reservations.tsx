@@ -77,6 +77,7 @@ export default function Reservations() {
       <h1>Reservations</h1>
 
       <section className="card">
+        <p className="eyebrow">Create</p>
         <h2>New reservation</h2>
         <form className="form-grid" onSubmit={handleSubmit}>
           <label>
@@ -153,7 +154,10 @@ export default function Reservations() {
 
       <section className="card">
         <div className="row-between">
-          <h2>All reservations</h2>
+          <div>
+            <p className="eyebrow">Register</p>
+            <h2>All reservations</h2>
+          </div>
           <select value={filterApartmentId} onChange={(e) => handleFilterChange(e.target.value)}>
             <option value="">All apartments</option>
             {apartments.map((a) => (
@@ -163,6 +167,10 @@ export default function Reservations() {
             ))}
           </select>
         </div>
+
+        {!loading && !error && (
+          <p className="subtitle">{reservations.length} reservation{reservations.length === 1 ? "" : "s"}</p>
+        )}
 
         {error && <p className="error">{error}</p>}
         {loading ? (

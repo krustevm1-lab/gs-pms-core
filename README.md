@@ -8,8 +8,10 @@ production data.
 
 ## Status
 
-**Foundation stage.** Domain model, database, and the deterministic reservation engine are built
-and tested. No UI, no API wiring beyond a health check, no importers yet.
+Domain model, database, deterministic reservation engine, iCal + KAMM importers, a FastAPI layer,
+and a minimal React UI are built and tested end-to-end (verified live in a browser, not just unit
+tests). Still missing: auth, audit log, G2/G6 shared-queue ingestion, Gmail connectivity, and any
+real design polish on the UI.
 
 ## What's here
 
@@ -47,9 +49,16 @@ and tested. No UI, no API wiring beyond a health check, no importers yet.
   a specific apartment number — several units share a category — so this only matches when an
   apartment code appears unambiguously in the text. Not wired into the automated email pipeline,
   since the notification email itself never contains a room-type label to match against.
+- `src/gs_pms/api/` — FastAPI layer over the domain services: `/apartments`, `/reservations`
+  (list/create/cancel, 409 on conflict), `/kamm/unmatched` (list/resolve). Seeds the portfolio on
+  first run if the database is empty. CORS is open to the local Vite dev server only.
+- `web/` — a minimal React + Vite + TypeScript UI: Reservations (create/list/cancel, with the
+  conflict error surfaced from the API), Apartments (grouped by organization), and KAMM Review
+  (the actual operator workflow for `UnmatchedImportItem`s — pick an apartment and dates, with a
+  link straight to the Booking extranet). Functional, not yet visually polished.
 - `tests/` — pytest suite proving the rules above, including the full G2/G6 four-case matrix, the
-  iCal importer's idempotency/cancellation/safety-threshold behavior, and the KAMM pipeline against
-  the real notification email format.
+  iCal importer's idempotency/cancellation/safety-threshold behavior, the KAMM pipeline against the
+  real notification email format, and the API layer end-to-end (`test_api.py`).
 
 ## Why these rules
 
@@ -58,25 +67,32 @@ sheet), critical reservation logic must be deterministic (no AI guessing on avai
 assignment), and the system should always prefer a safe incomplete state (`REVIEW`) over a wrong
 automated guess.
 
-## Running tests
+## Running it
 
+Backend:
 ```
 python -m venv .venv
 .venv\Scripts\python.exe -m pip install -e ".[dev]"
 .venv\Scripts\python.exe -m pytest -v
+.venv\Scripts\python.exe -m uvicorn gs_pms.app:app --reload --port 8000
+```
+
+Frontend (needs the backend running on :8000):
+```
+cd web
+npm install
+npm run dev
 ```
 
 ## Next steps
 
 - Actual Gmail connectivity (OAuth + fetching messages) to feed real emails into
-  `process_kamm_booking_notification` — needs you to grant Gmail API access; the parsing/queueing
-  logic itself is already built and tested independently of that.
-- A real way for operators to resolve queued KAMM items (currently just a Python function) —
-  likely part of the API/UI layer once that exists, since it needs a person reading the extranet.
+  `process_kamm_booking_notification` — needs you to grant Gmail API access; the parsing/queueing/
+  API/UI for resolving what it finds is already built and tested independently of that.
 - Shared iCal queue ingestion for `AIRBNB-G2-G6` (parse the shared feed into `SharedQueueItem` rows,
   then run `shared_inventory.evaluate_shared_assignment` — separate from the single-apartment path
   above since the apartment isn't known until assignment). Low urgency: no live Airbnb listing for
   G2/G6 exists yet.
-- API layer (FastAPI routers) over the domain services.
+- Auth — the API and UI currently have none.
 - Audit log for manual overrides and assignment decisions.
-- Frontend, once the core is trustworthy against real historical data.
+- Calendar view, and real visual design — current UI is a functional skeleton.

@@ -1,0 +1,61 @@
+export type OwnershipModel = "MANAGED_FOR_OWNER" | "CO_OWNED";
+export type Channel = "BOOKING" | "AIRBNB" | "DIRECT";
+export type ReservationStatus = "ACTIVE" | "CANCELLED";
+export type ImportItemStatus = "PENDING" | "RESOLVED";
+
+export type Organization = {
+  id: string;
+  name: string;
+  ownership_model: OwnershipModel;
+};
+
+export type Apartment = {
+  id: string;
+  code: string;
+  organization: Organization;
+};
+
+export type Reservation = {
+  id: string;
+  apartment_id: string;
+  apartment_code: string;
+  channel: Channel;
+  external_reservation_id: string | null;
+  check_in: string;
+  check_out: string;
+  status: ReservationStatus;
+  negotiated_by: string | null;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+  cancelled_at: string | null;
+};
+
+export type ReservationCreateInput = {
+  apartment_id: string;
+  channel: Channel;
+  check_in: string;
+  check_out: string;
+  external_reservation_id?: string | null;
+  negotiated_by?: string | null;
+  notes?: string | null;
+};
+
+export type UnmatchedImportItem = {
+  id: string;
+  channel: Channel;
+  external_reservation_id: string;
+  check_in: string | null;
+  check_out: string | null;
+  guest_name: string | null;
+  room_type_label: string | null;
+  extranet_url: string | null;
+  reason: string | null;
+  status: ImportItemStatus;
+  created_at: string;
+};
+
+export type ApiConflictDetail = {
+  message: string;
+  conflicting_reservation_ids: string[];
+};

@@ -1,0 +1,102 @@
+import datetime
+
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import select
+from sqlalchemy.orm import Session, selectinload
+
+from gs_pms.api.deps import get_session
+from gs_pms.api.schemas import ReservationCreateIn, ReservationOut
+from gs_pms.availability import ReservationConflictError, cancel_reservation, create_reservation
+from gs_pms.domain.enums import ReservationStatus
+from gs_pms.domain.models import Reservation
+
+router = APIRouter(prefix="/reservations", tags=["reservations"])
+
+
+def _to_out(reservation: Reservation) -> ReservationOut:
+    return ReservationOut(
+        id=reservation.id,
+        apartment_id=reservation.apartment_id,
+        apartment_code=reservation.apartment.code,
+        channel=reservation.channel,
+        external_reservation_id=reservation.external_reservation_id,
+        check_in=reservation.check_in,
+        check_out=reservation.check_out,
+        status=reservation.status,
+        negotiated_by=reservation.negotiated_by,
+        notes=reservation.notes,
+        created_at=reservation.created_at,
+        updated_at=reservation.updated_at,
+        cancelled_at=reservation.cancelled_at,
+    )
+
+
+@router.get("", response_model=list[ReservationOut])
+def list_reservations(
+    apartment_id: str | None = None,
+    status: ReservationStatus | None = None,
+    from_date: datetime.date | None = None,
+    to_date: datetime.date | None = None,
+    session: Session = Depends(get_session),
+) -> list[ReservationOut]:
+    stmt = select(Reservation).options(selectinload(Reservation.apartment))
+
+    if apartment_id:
+        stmt = stmt.where(Reservation.apartment_id == apartment_id)
+    if status:
+        stmt = stmt.where(Reservation.status == status)
+    if from_date:
+        stmt = stmt.where(Reservation.check_out > from_date)
+    if to_date:
+        stmt = stmt.where(Reservation.check_in < to_date)
+
+    stmt = stmt.order_by(Reservation.check_in)
+
+    reservations = session.execute(stmt).scalars().all()
+
+    return [_to_out(reservation) for reservation in reservations]
+
+
+@router.post("", response_model=ReservationOut, status_code=201)
+def create_reservation_endpoint(
+    payload: ReservationCreateIn, session: Session = Depends(get_session)
+) -> ReservationOut:
+    try:
+        reservation = create_reservation(
+            session,
+            apartment_id=payload.apartment_id,
+            channel=payload.channel,
+            check_in=payload.check_in,
+            check_out=payload.check_out,
+            external_reservation_id=payload.external_reservation_id,
+            negotiated_by=payload.negotiated_by,
+            notes=payload.notes,
+        )
+        session.commit()
+    except ReservationConflictError as exc:
+        conflicting_ids = [c.id for c in exc.conflicts]
+        session.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "message": "This apartment is not available for the requested dates.",
+                "conflicting_reservation_ids": conflicting_ids,
+            },
+        ) from exc
+
+    return _to_out(reservation)
+
+
+@router.post("/{reservation_id}/cancel", response_model=ReservationOut)
+def cancel_reservation_endpoint(
+    reservation_id: str, session: Session = Depends(get_session)
+) -> ReservationOut:
+    reservation = session.get(Reservation, reservation_id)
+
+    if reservation is None:
+        raise HTTPException(status_code=404, detail="Reservation not found.")
+
+    cancel_reservation(session, reservation, reason="Cancelled via API.")
+    session.commit()
+
+    return _to_out(reservation)

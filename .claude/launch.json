@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "gs-pms-api",
+      "runtimeExecutable": "C:\\Users\\LENOVO\\Desktop\\gs-pms-core\\.venv\\Scripts\\python.exe",
+      "runtimeArgs": ["-m", "uvicorn", "gs_pms.app:app", "--reload", "--port", "8000"],
+      "port": 8000
+    }
+  ]
+}

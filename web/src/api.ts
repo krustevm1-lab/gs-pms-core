@@ -1,0 +1,66 @@
+import type {
+  Apartment,
+  Reservation,
+  ReservationCreateInput,
+  UnmatchedImportItem,
+} from "./types";
+
+const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
+
+class ApiError extends Error {
+  status: number;
+  detail: unknown;
+
+  constructor(status: number, detail: unknown) {
+    super(typeof detail === "string" ? detail : JSON.stringify(detail));
+    this.status = status;
+    this.detail = detail;
+  }
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${BASE_URL}${path}`, {
+    headers: { "Content-Type": "application/json" },
+    ...init,
+  });
+
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new ApiError(response.status, body?.detail ?? body);
+  }
+
+  return response.json() as Promise<T>;
+}
+
+export function getApartments(): Promise<Apartment[]> {
+  return request("/apartments");
+}
+
+export function getReservations(apartmentId?: string): Promise<Reservation[]> {
+  const query = apartmentId ? `?apartment_id=${encodeURIComponent(apartmentId)}` : "";
+  return request(`/reservations${query}`);
+}
+
+export function createReservation(input: ReservationCreateInput): Promise<Reservation> {
+  return request("/reservations", { method: "POST", body: JSON.stringify(input) });
+}
+
+export function cancelReservation(id: string): Promise<Reservation> {
+  return request(`/reservations/${id}/cancel`, { method: "POST" });
+}
+
+export function getUnmatchedKammItems(): Promise<UnmatchedImportItem[]> {
+  return request("/kamm/unmatched");
+}
+
+export function resolveUnmatchedKammItem(
+  id: string,
+  input: { apartment_id: string; check_in?: string | null; check_out?: string | null },
+): Promise<UnmatchedImportItem> {
+  return request(`/kamm/unmatched/${id}/resolve`, {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export { ApiError };

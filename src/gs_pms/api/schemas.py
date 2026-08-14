@@ -1,0 +1,76 @@
+import datetime
+
+from pydantic import BaseModel, ConfigDict
+
+from gs_pms.domain.enums import Channel, ImportItemStatus, OwnershipModel, ReservationStatus
+
+
+class OrganizationOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    name: str
+    ownership_model: OwnershipModel
+
+
+class ApartmentOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    code: str
+    organization: OrganizationOut
+
+
+class ReservationOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    apartment_id: str
+    apartment_code: str
+    channel: Channel
+    external_reservation_id: str | None
+    check_in: datetime.date
+    check_out: datetime.date
+    status: ReservationStatus
+    negotiated_by: str | None
+    notes: str | None
+    created_at: datetime.datetime
+    updated_at: datetime.datetime
+    cancelled_at: datetime.datetime | None
+
+
+class ReservationCreateIn(BaseModel):
+    apartment_id: str
+    channel: Channel
+    check_in: datetime.date
+    check_out: datetime.date
+    external_reservation_id: str | None = None
+    negotiated_by: str | None = None
+    notes: str | None = None
+
+
+class ReservationConflictOut(BaseModel):
+    detail: str
+    conflicting_reservation_ids: list[str]
+
+
+class UnmatchedImportItemOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    channel: Channel
+    external_reservation_id: str
+    check_in: datetime.date | None
+    check_out: datetime.date | None
+    guest_name: str | None
+    room_type_label: str | None
+    extranet_url: str | None
+    reason: str | None
+    status: ImportItemStatus
+    created_at: datetime.datetime
+
+
+class ResolveUnmatchedImportIn(BaseModel):
+    apartment_id: str
+    check_in: datetime.date | None = None
+    check_out: datetime.date | None = None

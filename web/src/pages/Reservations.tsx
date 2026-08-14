@@ -1,0 +1,213 @@
+import { useEffect, useState } from "react";
+import { ApiError, cancelReservation, createReservation, getApartments, getReservations } from "../api";
+import type { Apartment, Channel, Reservation } from "../types";
+
+const CHANNELS: Channel[] = ["DIRECT", "BOOKING", "AIRBNB"];
+
+export default function Reservations() {
+  const [apartments, setApartments] = useState<Apartment[]>([]);
+  const [reservations, setReservations] = useState<Reservation[]>([]);
+  const [filterApartmentId, setFilterApartmentId] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [formError, setFormError] = useState("");
+
+  const [form, setForm] = useState({
+    apartment_id: "",
+    channel: "DIRECT" as Channel,
+    check_in: "",
+    check_out: "",
+    negotiated_by: "",
+    notes: "",
+  });
+
+  function refresh(apartmentId: string) {
+    setLoading(true);
+    getReservations(apartmentId || undefined)
+      .then(setReservations)
+      .catch((err) => setError(err instanceof Error ? err.message : "Failed to load reservations."))
+      .finally(() => setLoading(false));
+  }
+
+  useEffect(() => {
+    getApartments().then((list) => {
+      setApartments(list);
+      setForm((f) => ({ ...f, apartment_id: f.apartment_id || list[0]?.id || "" }));
+    });
+    refresh("");
+  }, []);
+
+  function handleFilterChange(apartmentId: string) {
+    setFilterApartmentId(apartmentId);
+    refresh(apartmentId);
+  }
+
+  async function handleSubmit(event: React.FormEvent) {
+    event.preventDefault();
+    setFormError("");
+
+    try {
+      await createReservation({
+        apartment_id: form.apartment_id,
+        channel: form.channel,
+        check_in: form.check_in,
+        check_out: form.check_out,
+        negotiated_by: form.negotiated_by || null,
+        notes: form.notes || null,
+      });
+      setForm((f) => ({ ...f, check_in: "", check_out: "", notes: "" }));
+      refresh(filterApartmentId);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409) {
+        const detail = err.detail as { message?: string } | string;
+        setFormError(typeof detail === "string" ? detail : detail.message ?? "Dates conflict with an existing reservation.");
+      } else {
+        setFormError(err instanceof Error ? err.message : "Could not create reservation.");
+      }
+    }
+  }
+
+  async function handleCancel(id: string) {
+    await cancelReservation(id);
+    refresh(filterApartmentId);
+  }
+
+  return (
+    <div>
+      <h1>Reservations</h1>
+
+      <section className="card">
+        <h2>New reservation</h2>
+        <form className="form-grid" onSubmit={handleSubmit}>
+          <label>
+            Apartment
+            <select
+              value={form.apartment_id}
+              onChange={(e) => setForm({ ...form, apartment_id: e.target.value })}
+              required
+            >
+              {apartments.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.code} ({a.organization.name})
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label>
+            Channel
+            <select value={form.channel} onChange={(e) => setForm({ ...form, channel: e.target.value as Channel })}>
+              {CHANNELS.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label>
+            Check-in
+            <input
+              type="date"
+              value={form.check_in}
+              onChange={(e) => setForm({ ...form, check_in: e.target.value })}
+              required
+            />
+          </label>
+
+          <label>
+            Check-out
+            <input
+              type="date"
+              value={form.check_out}
+              onChange={(e) => setForm({ ...form, check_out: e.target.value })}
+              required
+            />
+          </label>
+
+          <label>
+            Negotiated by (Direct only)
+            <input
+              type="text"
+              value={form.negotiated_by}
+              onChange={(e) => setForm({ ...form, negotiated_by: e.target.value })}
+              placeholder="Employee name"
+            />
+          </label>
+
+          <label>
+            Notes
+            <input
+              type="text"
+              value={form.notes}
+              onChange={(e) => setForm({ ...form, notes: e.target.value })}
+            />
+          </label>
+
+          <button type="submit" className="primary">
+            Create reservation
+          </button>
+        </form>
+        {formError && <p className="error">{formError}</p>}
+      </section>
+
+      <section className="card">
+        <div className="row-between">
+          <h2>All reservations</h2>
+          <select value={filterApartmentId} onChange={(e) => handleFilterChange(e.target.value)}>
+            <option value="">All apartments</option>
+            {apartments.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.code}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {error && <p className="error">{error}</p>}
+        {loading ? (
+          <p>Loading…</p>
+        ) : reservations.length === 0 ? (
+          <p className="subtitle">No reservations yet.</p>
+        ) : (
+          <table>
+            <thead>
+              <tr>
+                <th>Apartment</th>
+                <th>Channel</th>
+                <th>Check-in</th>
+                <th>Check-out</th>
+                <th>Status</th>
+                <th>Notes</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {reservations.map((r) => (
+                <tr key={r.id} className={r.status === "CANCELLED" ? "muted" : ""}>
+                  <td>{r.apartment_code}</td>
+                  <td>{r.channel}</td>
+                  <td>{r.check_in}</td>
+                  <td>{r.check_out}</td>
+                  <td>
+                    <span className={`pill ${r.status === "ACTIVE" ? "pill-active" : "pill-cancelled"}`}>
+                      {r.status}
+                    </span>
+                  </td>
+                  <td>{r.notes ?? "—"}</td>
+                  <td>
+                    {r.status === "ACTIVE" && (
+                      <button className="link-button" onClick={() => handleCancel(r.id)}>
+                        Cancel
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+    </div>
+  );
+}

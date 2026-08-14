@@ -31,8 +31,20 @@ and tested. No UI, no API wiring beyond a health check, no importers yet.
   Removal-based cancellation is capped by a safety threshold (`max_unexplained_cancellations`,
   default 5) — if more reservations than that vanish from one sync, it's treated as a likely bad/
   partial feed fetch and reported as a warning instead of mass-cancelling real reservations.
-- `tests/` — pytest suite proving the rules above, including the full G2/G6 four-case matrix and
-  the iCal importer's idempotency, cancellation, and safety-threshold behavior.
+- `src/gs_pms/importers/booking_email.py` — deterministic field extraction from Booking
+  confirmation emails (reservation number, guest name, dates, room-type label). **Not yet
+  validated against a real forwarded email** — patterns are a first draft to check against an
+  actual sample. Missing fields are reported, never guessed.
+- `src/gs_pms/importers/kamm_matching.py` — conservative apartment matcher for the 6 KAMM units.
+  There is no confirmed mapping from a room-type category (One-bedroom/Love/Presidential) to a
+  specific apartment number — several units share a category — so this only matches when an
+  apartment code appears unambiguously in the text; everything else is left for an operator.
+- `src/gs_pms/importers/kamm_import.py` — orchestrates the two above into the availability engine:
+  matched emails become reservations directly, everything else becomes an `UnmatchedImportItem`
+  an operator resolves explicitly via `resolve_unmatched_import_item`.
+- `tests/` — pytest suite proving the rules above, including the full G2/G6 four-case matrix, the
+  iCal importer's idempotency/cancellation/safety-threshold behavior, and the KAMM matcher's
+  refusal to guess between apartments sharing a room-type label.
 
 ## Why these rules
 
@@ -51,12 +63,16 @@ python -m venv .venv
 
 ## Next steps
 
+- Validate `booking_email.py`'s parsing patterns against a real forwarded Booking confirmation
+  email from this property — the current patterns are an educated first draft, not yet checked
+  against actual formatting/wording.
+- Actual Gmail connectivity (OAuth + fetching messages) to feed real emails into
+  `process_kamm_booking_email` — needs you to grant Gmail API access; the parsing/matching logic
+  itself is already built and tested independently of that.
 - Shared iCal queue ingestion for `AIRBNB-G2-G6` (parse the shared feed into `SharedQueueItem` rows,
   then run `shared_inventory.evaluate_shared_assignment` — separate from the single-apartment path
-  above since the apartment isn't known until assignment).
-- Booking Gmail importer, for reservation detail iCal can't provide (and the only signal for KAMM).
-- KAMM apartment matching (shared Booking property `13885890`, no per-unit iCal — needs Gmail-based
-  matching, conservative fallback to `UNMATCHED/REVIEW`).
+  above since the apartment isn't known until assignment). Low urgency: no live Airbnb listing for
+  G2/G6 exists yet.
 - API layer (FastAPI routers) over the domain services.
 - Audit log for manual overrides and assignment decisions.
 - Frontend, once the core is trustworthy against real historical data.

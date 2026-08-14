@@ -28,3 +28,8 @@ class SyncAction(str, enum.Enum):
     UPDATED = "UPDATED"
     CANCELLED = "CANCELLED"
     NO_CHANGE = "NO_CHANGE"
+
+
+class ImportItemStatus(str, enum.Enum):
+    PENDING = "PENDING"
+    RESOLVED = "RESOLVED"

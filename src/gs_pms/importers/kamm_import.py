@@ -1,9 +1,14 @@
-"""Orchestrates KAMM Booking email import: parse -> match -> persist.
+"""Orchestrates KAMM Booking notification handling: parse -> flag -> (later) resolve.
 
-Ties booking_email.parse_booking_confirmation_email and
-kamm_matching.match_kamm_apartment to the availability engine. Anything
-that can't be unambiguously matched is queued as an UnmatchedImportItem for
-an operator - never guessed.
+Confirmed against a real email: Booking's "new reservation" notification for
+this property carries only a reservation number and a hotel id - no guest
+name, no check-out date, no room. So this can never auto-create a complete
+reservation; the honest job here is to record that a reservation exists and
+surface it for an operator to complete after checking the extranet link.
+
+KNOWN_KAMM_HOTEL_ID guards against filing a non-KAMM Booking notification
+into this queue by mistake, in case this ever runs across all Booking mail
+rather than a pre-filtered KAMM-only inbox/label.
 """
 
 from __future__ import annotations
@@ -14,18 +19,18 @@ import enum
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from gs_pms.availability import (
-    ReservationConflictError,
-    upsert_reservation_from_external,
-)
+from gs_pms.availability import upsert_reservation_from_external
 from gs_pms.domain.enums import Channel, ImportItemStatus
-from gs_pms.domain.models import Apartment, Reservation, UnmatchedImportItem
-from gs_pms.importers.booking_email import ParsedBookingEmail, parse_booking_confirmation_email
-from gs_pms.importers.kamm_matching import match_kamm_apartment
+from gs_pms.domain.models import Reservation, UnmatchedImportItem
+from gs_pms.importers.booking_notification import (
+    BookingNotification,
+    parse_booking_notification_email,
+)
+
+KNOWN_KAMM_HOTEL_ID = "13885890"
 
 
 class KammImportStatus(str, enum.Enum):
-    IMPORTED = "IMPORTED"
     QUEUED_FOR_REVIEW = "QUEUED_FOR_REVIEW"
     SKIPPED = "SKIPPED"
 
@@ -34,98 +39,68 @@ class KammImportStatus(str, enum.Enum):
 class KammImportOutcome:
     status: KammImportStatus
     reason: str
-    reservation: Reservation | None = None
     queue_item: UnmatchedImportItem | None = None
 
 
-def process_kamm_booking_email(session: Session, raw_text: str) -> KammImportOutcome:
-    parsed = parse_booking_confirmation_email(raw_text)
+def process_kamm_booking_notification(session: Session, raw_text: str) -> KammImportOutcome:
+    notification = parse_booking_notification_email(raw_text)
 
-    if not parsed.reservation_number or not parsed.check_in or not parsed.check_out:
+    if not notification.reservation_number:
+        return KammImportOutcome(
+            status=KammImportStatus.SKIPPED,
+            reason="Could not find a reservation number in this email - skipped.",
+        )
+
+    if notification.hotel_id and notification.hotel_id != KNOWN_KAMM_HOTEL_ID:
         return KammImportOutcome(
             status=KammImportStatus.SKIPPED,
             reason=(
-                "Could not extract required fields "
-                f"({', '.join(parsed.missing_fields)}) from this email - skipped, cannot "
-                "safely deduplicate or book without a reservation number and both dates."
+                f"hotel_id {notification.hotel_id!r} does not match the known KAMM property "
+                f"({KNOWN_KAMM_HOTEL_ID!r}) - not a KAMM reservation, skipped."
             ),
         )
 
-    match = match_kamm_apartment(parsed.room_type_label)
-
-    if match.matched:
-        apartment = session.execute(
-            select(Apartment).where(Apartment.code == match.apartment_code)
-        ).scalar_one()
-
-        try:
-            reservation, _action = upsert_reservation_from_external(
-                session,
-                channel=Channel.BOOKING,
-                external_reservation_id=parsed.reservation_number,
-                apartment_id=apartment.id,
-                check_in=parsed.check_in,
-                check_out=parsed.check_out,
-                notes=parsed.room_type_label,
-            )
-        except ReservationConflictError:
-            queue_item = _queue_for_review(
-                session,
-                parsed,
-                reason=(
-                    f"Matched apartment {match.apartment_code!r} but it already has a "
-                    "conflicting active reservation for these dates - needs manual review."
-                ),
-            )
-            return KammImportOutcome(
-                status=KammImportStatus.QUEUED_FOR_REVIEW,
-                reason=queue_item.reason or "",
-                queue_item=queue_item,
-            )
-
-        return KammImportOutcome(
-            status=KammImportStatus.IMPORTED,
-            reason=match.reason,
-            reservation=reservation,
-        )
-
-    queue_item = _queue_for_review(session, parsed, reason=match.reason)
+    queue_item = _record_notification(session, notification)
 
     return KammImportOutcome(
         status=KammImportStatus.QUEUED_FOR_REVIEW,
-        reason=match.reason,
+        reason=queue_item.reason or "",
         queue_item=queue_item,
     )
 
 
-def _queue_for_review(
-    session: Session, parsed: ParsedBookingEmail, *, reason: str
+def _record_notification(
+    session: Session, notification: BookingNotification
 ) -> UnmatchedImportItem:
+    reason = (
+        "Booking's notification email has no guest name, check-out date, or room - "
+        "open the extranet link, read the real details, then resolve this item with "
+        "the correct apartment and dates."
+    )
+
     existing = session.execute(
         select(UnmatchedImportItem).where(
             UnmatchedImportItem.channel == Channel.BOOKING,
-            UnmatchedImportItem.external_reservation_id == parsed.reservation_number,
+            UnmatchedImportItem.external_reservation_id == notification.reservation_number,
         )
     ).scalar_one_or_none()
 
     if existing is not None:
-        existing.check_in = parsed.check_in
-        existing.check_out = parsed.check_out
-        existing.guest_name = parsed.guest_name
-        existing.room_type_label = parsed.room_type_label
-        existing.raw_source_text = parsed.raw_text
-        existing.reason = reason
-        session.flush()
+        if existing.status == ImportItemStatus.PENDING:
+            existing.check_in = existing.check_in or notification.notification_date
+            existing.extranet_url = notification.extranet_url or existing.extranet_url
+            existing.raw_source_text = notification.raw_text
+            existing.reason = reason
+            session.flush()
         return existing
 
     item = UnmatchedImportItem(
         channel=Channel.BOOKING,
-        external_reservation_id=parsed.reservation_number,
-        check_in=parsed.check_in,
-        check_out=parsed.check_out,
-        guest_name=parsed.guest_name,
-        room_type_label=parsed.room_type_label,
-        raw_source_text=parsed.raw_text,
+        external_reservation_id=notification.reservation_number,
+        check_in=notification.notification_date,
+        check_out=None,
+        extranet_url=notification.extranet_url,
+        raw_source_text=notification.raw_text,
         reason=reason,
         status=ImportItemStatus.PENDING,
     )
@@ -139,15 +114,33 @@ def resolve_unmatched_import_item(
     session: Session,
     item: UnmatchedImportItem,
     apartment_id: str,
+    *,
+    check_in=None,
+    check_out=None,
+    guest_name: str | None = None,
 ) -> Reservation:
-    """Operator picks the correct apartment for a queued item. Never automatic."""
+    """Operator completes a queued item with the real details from the extranet.
+
+    check_in/check_out fall back to whatever the item already has (e.g. a
+    confirmed iCal-derived date), but must be supplied here whenever the
+    source - like a bare Booking notification email - never had them.
+    """
+    resolved_check_in = check_in or item.check_in
+    resolved_check_out = check_out or item.check_out
+
+    if resolved_check_in is None or resolved_check_out is None:
+        raise ValueError(
+            "check_in and check_out are required to resolve this item - the source did not "
+            "provide them, so they must be supplied explicitly."
+        )
+
     reservation, _action = upsert_reservation_from_external(
         session,
         channel=item.channel,
         external_reservation_id=item.external_reservation_id,
         apartment_id=apartment_id,
-        check_in=item.check_in,
-        check_out=item.check_out,
+        check_in=resolved_check_in,
+        check_out=resolved_check_out,
         notes=item.room_type_label,
     )
 

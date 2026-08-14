@@ -31,20 +31,25 @@ and tested. No UI, no API wiring beyond a health check, no importers yet.
   Removal-based cancellation is capped by a safety threshold (`max_unexplained_cancellations`,
   default 5) — if more reservations than that vanish from one sync, it's treated as a likely bad/
   partial feed fetch and reported as a warning instead of mass-cancelling real reservations.
-- `src/gs_pms/importers/booking_email.py` — deterministic field extraction from Booking
-  confirmation emails (reservation number, guest name, dates, room-type label). **Not yet
-  validated against a real forwarded email** — patterns are a first draft to check against an
-  actual sample. Missing fields are reported, never guessed.
-- `src/gs_pms/importers/kamm_matching.py` — conservative apartment matcher for the 6 KAMM units.
-  There is no confirmed mapping from a room-type category (One-bedroom/Love/Presidential) to a
-  specific apartment number — several units share a category — so this only matches when an
-  apartment code appears unambiguously in the text; everything else is left for an operator.
-- `src/gs_pms/importers/kamm_import.py` — orchestrates the two above into the availability engine:
-  matched emails become reservations directly, everything else becomes an `UnmatchedImportItem`
-  an operator resolves explicitly via `resolve_unmatched_import_item`.
+- `src/gs_pms/importers/booking_notification.py` — parses Booking.com's actual "new reservation"
+  email, confirmed against a real sample: it carries **only** a reservation number and a hotel id
+  (embedded in the extranet link) — no guest name, no check-out date, no room. There is no richer
+  follow-up email. `hotel_id=13885890` in the link independently confirms it's a KAMM property
+  notification.
+- `src/gs_pms/importers/kamm_import.py` — since email alone can never carry enough to book
+  automatically, this just records that a reservation exists (`UnmatchedImportItem`, with
+  `check_in`/`check_out` nullable — NULL means genuinely unknown from the source, not unbounded)
+  and surfaces the extranet link. An operator opens it, reads the real details, and completes the
+  reservation via `resolve_unmatched_import_item`, which requires the missing dates explicitly.
+- `src/gs_pms/importers/kamm_matching.py` — conservative apartment matcher for the 6 KAMM units,
+  for whatever text an operator *does* have (e.g. pasted from the extranet) when resolving a queued
+  item. There is no confirmed mapping from a room-type category (One-bedroom/Love/Presidential) to
+  a specific apartment number — several units share a category — so this only matches when an
+  apartment code appears unambiguously in the text. Not wired into the automated email pipeline,
+  since the notification email itself never contains a room-type label to match against.
 - `tests/` — pytest suite proving the rules above, including the full G2/G6 four-case matrix, the
-  iCal importer's idempotency/cancellation/safety-threshold behavior, and the KAMM matcher's
-  refusal to guess between apartments sharing a room-type label.
+  iCal importer's idempotency/cancellation/safety-threshold behavior, and the KAMM pipeline against
+  the real notification email format.
 
 ## Why these rules
 
@@ -63,12 +68,11 @@ python -m venv .venv
 
 ## Next steps
 
-- Validate `booking_email.py`'s parsing patterns against a real forwarded Booking confirmation
-  email from this property — the current patterns are an educated first draft, not yet checked
-  against actual formatting/wording.
 - Actual Gmail connectivity (OAuth + fetching messages) to feed real emails into
-  `process_kamm_booking_email` — needs you to grant Gmail API access; the parsing/matching logic
-  itself is already built and tested independently of that.
+  `process_kamm_booking_notification` — needs you to grant Gmail API access; the parsing/queueing
+  logic itself is already built and tested independently of that.
+- A real way for operators to resolve queued KAMM items (currently just a Python function) —
+  likely part of the API/UI layer once that exists, since it needs a person reading the extranet.
 - Shared iCal queue ingestion for `AIRBNB-G2-G6` (parse the shared feed into `SharedQueueItem` rows,
   then run `shared_inventory.evaluate_shared_assignment` — separate from the single-apartment path
   above since the apartment isn't known until assignment). Low urgency: no live Airbnb listing for

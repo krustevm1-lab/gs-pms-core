@@ -185,11 +185,17 @@ class SharedQueueItem(Base):
 
 
 class UnmatchedImportItem(Base):
-    """A parsed reservation signal that could not be safely matched to one apartment.
+    """A reservation signal that isn't complete/safe enough to book automatically.
 
-    Used by importers (e.g. Booking KAMM confirmation emails) that only have a
-    text hint - such as a room-type label - rather than a definitive apartment
-    identifier. Never guessed at; an operator resolves it explicitly.
+    Used by importers that either can't identify an apartment (e.g. a KAMM
+    room-type label shared by several units) or don't have full reservation
+    details at all (e.g. Booking's "new reservation" notification email,
+    which carries only a reservation number and hotel id - no guest name, no
+    check-out date, no room). check_in/check_out are nullable for that reason:
+    NULL means "not yet known from the source", not "unbounded". Never
+    guessed at; an operator resolves it explicitly, supplying whatever the
+    source couldn't (see availability.upsert_reservation_from_external via
+    kamm_import.resolve_unmatched_import_item).
     """
 
     __tablename__ = "unmatched_import_items"
@@ -204,11 +210,12 @@ class UnmatchedImportItem(Base):
     channel: Mapped[Channel] = mapped_column(Enum(Channel))
     external_reservation_id: Mapped[str] = mapped_column(String)
 
-    check_in: Mapped[datetime.date] = mapped_column()
-    check_out: Mapped[datetime.date] = mapped_column()
+    check_in: Mapped[datetime.date | None] = mapped_column(nullable=True)
+    check_out: Mapped[datetime.date | None] = mapped_column(nullable=True)
 
     guest_name: Mapped[str | None] = mapped_column(String, nullable=True)
     room_type_label: Mapped[str | None] = mapped_column(String, nullable=True)
+    extranet_url: Mapped[str | None] = mapped_column(String, nullable=True)
     raw_source_text: Mapped[str | None] = mapped_column(String, nullable=True)
 
     reason: Mapped[str | None] = mapped_column(String, nullable=True)

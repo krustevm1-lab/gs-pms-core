@@ -9,6 +9,12 @@ when the booking text contains an apartment code unambiguously (e.g. the
 property has literally named the room "76" on Booking, which does happen
 in practice even when the *category* label doesn't disambiguate). Anything
 else falls back to REVIEW with the raw label attached for an operator.
+
+NOTE: Booking's actual notification email carries no room-type text at all
+(see booking_notification.py / kamm_import.py), so this isn't wired into
+the automated email pipeline. It stays here as a standalone helper for
+whatever text an operator does have when resolving a queued item - e.g.
+something pasted from the Booking extranet page.
 """
 
 from __future__ import annotations

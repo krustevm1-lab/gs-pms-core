@@ -14,12 +14,13 @@ import datetime
 
 from sqlalchemy.orm import Session
 
+from gs_pms.audit import record_audit_event
 from gs_pms.availability import (
     ReservationConflictError,
     create_reservation,
     is_apartment_available,
 )
-from gs_pms.domain.enums import ReservationStatus, SharedDecision
+from gs_pms.domain.enums import AuditAction, SharedDecision
 from gs_pms.domain.models import Apartment, Reservation, SharedInventoryGroup, SharedQueueItem
 
 
@@ -128,6 +129,19 @@ def resolve_shared_queue_item(
     queue_item.decision = evaluation.decision
     queue_item.assigned_apartment_id = target.id
     queue_item.resolved_reservation_id = reservation.id
+
+    record_audit_event(
+        session,
+        action=AuditAction.SHARED_ASSIGNMENT_RESOLVED,
+        entity_type="SharedQueueItem",
+        entity_id=queue_item.id,
+        summary=(
+            f"Assigned shared group {group.code} event {queue_item.external_event_id} to "
+            f"{target.code} ({evaluation.decision.value}, {queue_item.check_in} -> "
+            f"{queue_item.check_out})."
+        ),
+        after_state=f"decision={evaluation.decision.value}, apartment={target.code}",
+    )
 
     session.flush()
 

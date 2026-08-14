@@ -9,7 +9,7 @@ load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
 from gs_pms.api.auth import require_auth  # noqa: E402
 from gs_pms.api.deps import init_and_seed_if_empty  # noqa: E402
-from gs_pms.api.routers import apartments, auth, dashboard, kamm_review, reservations  # noqa: E402
+from gs_pms.api.routers import apartments, audit, auth, dashboard, kamm_review, reservations  # noqa: E402
 
 
 @asynccontextmanager
@@ -35,6 +35,7 @@ app.include_router(apartments.router, dependencies=_protected)
 app.include_router(reservations.router, dependencies=_protected)
 app.include_router(kamm_review.router, dependencies=_protected)
 app.include_router(dashboard.router, dependencies=_protected)
+app.include_router(audit.router, dependencies=_protected)
 
 
 @app.get("/health")

@@ -1,5 +1,6 @@
 import type {
   Apartment,
+  AuditLogEntry,
   DashboardSummary,
   Reservation,
   ReservationCreateInput,
@@ -88,6 +89,10 @@ export function resolveUnmatchedKammItem(
 
 export function getDashboardSummary(): Promise<DashboardSummary> {
   return request("/dashboard/summary");
+}
+
+export function getAuditLog(): Promise<AuditLogEntry[]> {
+  return request("/audit");
 }
 
 export { ApiError };

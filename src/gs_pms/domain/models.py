@@ -7,6 +7,7 @@ from sqlalchemy import (
     DateTime,
     Enum,
     ForeignKey,
+    Integer,
     String,
     Table,
     UniqueConstraint,
@@ -20,6 +21,7 @@ from sqlalchemy.orm import (
 )
 
 from gs_pms.domain.enums import (
+    AuditAction,
     Channel,
     ImportItemStatus,
     OwnershipModel,
@@ -229,5 +231,35 @@ class UnmatchedImportItem(Base):
     resolved_reservation_id: Mapped[str | None] = mapped_column(
         ForeignKey("reservations.id"), nullable=True
     )
+
+    created_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+
+class AuditLogEntry(Base):
+    """An immutable record of a manual override or state-changing decision.
+
+    Never updated or deleted after creation. `actor` is a placeholder until
+    real user accounts exist (currently one shared password has no per-person
+    identity) - still worth recording the "what happened, when, before/after"
+    even before "who" can be more specific than "an authenticated session".
+    """
+
+    __tablename__ = "audit_log_entries"
+
+    # Autoincrementing int, not the usual UUID: gives free, clock-independent
+    # insertion-order sorting for an append-only log (wall-clock timestamps
+    # alone aren't reliably distinct - some platforms' clock resolution is
+    # coarser than how fast two audit events can legitimately occur).
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+
+    action: Mapped[AuditAction] = mapped_column(Enum(AuditAction))
+    entity_type: Mapped[str] = mapped_column(String)
+    entity_id: Mapped[str] = mapped_column(String)
+
+    summary: Mapped[str] = mapped_column(String)
+    before_state: Mapped[str | None] = mapped_column(String, nullable=True)
+    after_state: Mapped[str | None] = mapped_column(String, nullable=True)
+
+    actor: Mapped[str | None] = mapped_column(String, nullable=True)
 
     created_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)

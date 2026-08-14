@@ -4,8 +4,9 @@ from sqlalchemy.orm import Session
 
 from gs_pms.api.deps import get_session
 from gs_pms.api.schemas import ResolveUnmatchedImportIn, UnmatchedImportItemOut
-from gs_pms.domain.enums import ImportItemStatus
-from gs_pms.domain.models import UnmatchedImportItem
+from gs_pms.audit import record_audit_event
+from gs_pms.domain.enums import AuditAction, ImportItemStatus
+from gs_pms.domain.models import Apartment, UnmatchedImportItem
 from gs_pms.importers.kamm_import import resolve_unmatched_import_item
 
 router = APIRouter(prefix="/kamm/unmatched", tags=["kamm"])
@@ -32,16 +33,32 @@ def resolve_unmatched(
         raise HTTPException(status_code=404, detail="Queue item not found.")
 
     try:
-        resolve_unmatched_import_item(
+        reservation = resolve_unmatched_import_item(
             session,
             item,
             payload.apartment_id,
             check_in=payload.check_in,
             check_out=payload.check_out,
         )
-        session.commit()
     except ValueError as exc:
         session.rollback()
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    apartment = session.get(Apartment, payload.apartment_id)
+
+    record_audit_event(
+        session,
+        action=AuditAction.KAMM_ITEM_RESOLVED,
+        entity_type="UnmatchedImportItem",
+        entity_id=item.id,
+        summary=(
+            f"Resolved KAMM reservation {item.external_reservation_id} to apartment "
+            f"{apartment.code if apartment else payload.apartment_id} "
+            f"({reservation.check_in} -> {reservation.check_out})."
+        ),
+        before_state="status=PENDING",
+        after_state="status=RESOLVED",
+    )
+    session.commit()
 
     return item

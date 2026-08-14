@@ -9,10 +9,10 @@ production data.
 ## Status
 
 Domain model, database, deterministic reservation engine, iCal + KAMM importers, a dashboard
-service, an authenticated FastAPI layer, and a React UI (login, Dashboard, Calendar, Reservations,
-Apartments, KAMM Review) are built and tested end-to-end — verified live in a browser, not just
-unit tests. Still missing: audit log, G2/G6 shared-queue ingestion, Gmail connectivity, real user
-accounts (currently one shared password), and real visual design.
+service, an audit log, an authenticated FastAPI layer, and a React UI (login, Dashboard, Calendar,
+Reservations, Apartments, KAMM Review, Audit Log) are built and tested end-to-end — verified live
+in a browser, not just unit tests. Still missing: G2/G6 shared-queue ingestion, Gmail connectivity,
+real user accounts (currently one shared password), and real visual design.
 
 ## What's here
 
@@ -53,28 +53,36 @@ accounts (currently one shared password), and real visual design.
 - `src/gs_pms/dashboard.py` — arrivals/departures/in-house/upcoming-arrivals/pending-KAMM-review,
   computed from the same `[check_in, check_out)` rule as everything else (a checkout-day reservation
   is not "in house").
+- `src/gs_pms/audit.py` — append-only audit trail for manual/operator-initiated decisions
+  (`AuditLogEntry`, deliberately scoped to human actions taken through the API — creating/cancelling
+  a reservation, resolving a KAMM or shared-inventory queue item — not routine automated sync, which
+  would flood the log with machine noise). `actor` is a placeholder until real user accounts exist.
+  Ordered by an autoincrementing id, not `created_at` — two entries created within the same
+  low-resolution clock tick (a real issue hit during testing on Windows) would otherwise sort
+  arbitrarily.
 - `src/gs_pms/api/auth.py` — single shared-password session auth (HMAC-signed cookie), mirroring
   `gs-pms-frontend`'s existing scheme for consistency across both projects. Not a real user/role
   system yet, but every route except `/health` and `/auth/*` requires a valid session.
 - `src/gs_pms/api/` — FastAPI layer over the domain services: `/apartments`, `/reservations`
   (list/create/cancel, 409 on conflict, `from_date`/`to_date` range filtering for the calendar view),
-  `/kamm/unmatched` (list/resolve), `/dashboard/summary`, `/auth/login`, `/auth/logout`,
+  `/kamm/unmatched` (list/resolve), `/dashboard/summary`, `/audit`, `/auth/login`, `/auth/logout`,
   `/auth/session`. Seeds the portfolio on first run if the database is empty. CORS is scoped to the
   local Vite dev server with credentials enabled.
 - `web/` — a React + Vite + TypeScript UI, gated behind a login screen: **Dashboard** (today's
   arrivals/departures/in-house, upcoming arrivals, KAMM review count), **Calendar** (month grid,
   apartments as columns/dates as rows like a real property calendar, click a block for reservation
   details), **Reservations** (create/list/cancel, with the conflict error surfaced from the API),
-  **Apartments** (grouped by organization), and **KAMM Review** (the actual operator workflow for
+  **Apartments** (grouped by organization), **KAMM Review** (the actual operator workflow for
   `UnmatchedImportItem`s — pick an apartment and dates, with a link straight to the Booking
-  extranet). Functional, not yet visually polished — see
-  [gs-pms-frontend](https://gs-pms-frontend.vercel.app) for the level of design polish this should
-  eventually reach.
+  extranet), and **Audit Log** (every recorded manual action, newest first). Functional, not yet
+  fully polished visually — see [gs-pms-frontend](https://gs-pms-frontend.vercel.app) for the level
+  of design this should eventually reach across every page.
 - `tests/` — pytest suite proving the rules above, including the full G2/G6 four-case matrix, the
   iCal importer's idempotency/cancellation/safety-threshold behavior, the KAMM pipeline against the
-  real notification email format, the API layer end-to-end (`test_api.py`), and the auth gate
+  real notification email format, the API layer end-to-end (`test_api.py`), the auth gate
   (`test_auth.py` — wrong password rejected, protected routes 401 without a session, logout actually
-  revokes access).
+  revokes access), and the audit log (`test_audit.py`, `test_audit_api.py` — entries created on
+  create/cancel/resolve, ordering, append-only).
 
 ## Why these rules
 
@@ -109,8 +117,7 @@ npm run dev
 - Shared iCal queue ingestion for `AIRBNB-G2-G6` (parse the shared feed into `SharedQueueItem` rows,
   then run `shared_inventory.evaluate_shared_assignment` — separate from the single-apartment path
   above since the apartment isn't known until assignment). Low urgency: no live Airbnb listing for
-  G2/G6 exists yet.
-- Audit log for manual overrides and assignment decisions — now that a session exists, entries can
-  actually be attributed to something.
-- Real user accounts/roles — currently one shared password for everyone.
-- Real visual design — current UI is a functional skeleton.
+  G2/G6 exists yet. The audit-log call for its resolution path is already wired in and tested.
+- Real user accounts/roles — currently one shared password for everyone, so the audit log's `actor`
+  field is always empty. Real accounts would let it actually say who did what.
+- Real visual design on the pages that haven't had a full pass yet (Login, Audit Log).

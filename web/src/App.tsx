@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { NavLink, Route, Routes } from "react-router-dom";
 import { getSession, logout } from "./api";
 import Apartments from "./pages/Apartments";
+import AuditLog from "./pages/AuditLog";
 import Calendar from "./pages/Calendar";
 import Dashboard from "./pages/Dashboard";
 import KammReview from "./pages/KammReview";
@@ -41,6 +42,7 @@ export default function App() {
         <NavLink to="/reservations">Reservations</NavLink>
         <NavLink to="/apartments">Apartments</NavLink>
         <NavLink to="/kamm-review">KAMM Review</NavLink>
+        <NavLink to="/audit-log">Audit Log</NavLink>
         <button className="logout-button" onClick={handleLogout}>
           Sign out
         </button>
@@ -53,6 +55,7 @@ export default function App() {
           <Route path="/reservations" element={<Reservations />} />
           <Route path="/apartments" element={<Apartments />} />
           <Route path="/kamm-review" element={<KammReview />} />
+          <Route path="/audit-log" element={<AuditLog />} />
         </Routes>
       </main>
     </div>

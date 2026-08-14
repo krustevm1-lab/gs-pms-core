@@ -69,3 +69,22 @@ export type DashboardSummary = {
   active_reservation_count: number;
   pending_kamm_review_count: number;
 };
+
+export type AuditAction =
+  | "RESERVATION_CREATED"
+  | "RESERVATION_UPDATED"
+  | "RESERVATION_CANCELLED"
+  | "KAMM_ITEM_RESOLVED"
+  | "SHARED_ASSIGNMENT_RESOLVED";
+
+export type AuditLogEntry = {
+  id: number;
+  action: AuditAction;
+  entity_type: string;
+  entity_id: string;
+  summary: string;
+  before_state: string | null;
+  after_state: string | null;
+  actor: string | null;
+  created_at: string;
+};

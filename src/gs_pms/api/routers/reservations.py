@@ -6,8 +6,9 @@ from sqlalchemy.orm import Session, selectinload
 
 from gs_pms.api.deps import get_session
 from gs_pms.api.schemas import ReservationCreateIn, ReservationOut
+from gs_pms.audit import record_audit_event
 from gs_pms.availability import ReservationConflictError, cancel_reservation, create_reservation
-from gs_pms.domain.enums import ReservationStatus
+from gs_pms.domain.enums import AuditAction, ReservationStatus
 from gs_pms.domain.models import Reservation
 
 router = APIRouter(prefix="/reservations", tags=["reservations"])
@@ -84,6 +85,19 @@ def create_reservation_endpoint(
             },
         ) from exc
 
+    record_audit_event(
+        session,
+        action=AuditAction.RESERVATION_CREATED,
+        entity_type="Reservation",
+        entity_id=reservation.id,
+        summary=(
+            f"Created {reservation.channel.value} reservation for "
+            f"{reservation.apartment.code} ({reservation.check_in} -> {reservation.check_out})."
+        ),
+        after_state=f"status={reservation.status.value}",
+    )
+    session.commit()
+
     return reservation_to_out(reservation)
 
 
@@ -96,7 +110,21 @@ def cancel_reservation_endpoint(
     if reservation is None:
         raise HTTPException(status_code=404, detail="Reservation not found.")
 
+    before_status = reservation.status.value
     cancel_reservation(session, reservation, reason="Cancelled via API.")
+
+    record_audit_event(
+        session,
+        action=AuditAction.RESERVATION_CANCELLED,
+        entity_type="Reservation",
+        entity_id=reservation.id,
+        summary=(
+            f"Cancelled {reservation.channel.value} reservation for "
+            f"{reservation.apartment.code} ({reservation.check_in} -> {reservation.check_out})."
+        ),
+        before_state=f"status={before_status}",
+        after_state=f"status={reservation.status.value}",
+    )
     session.commit()
 
     return reservation_to_out(reservation)

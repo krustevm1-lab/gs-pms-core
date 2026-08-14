@@ -2,7 +2,13 @@ import datetime
 
 from pydantic import BaseModel, ConfigDict
 
-from gs_pms.domain.enums import Channel, ImportItemStatus, OwnershipModel, ReservationStatus
+from gs_pms.domain.enums import (
+    AuditAction,
+    Channel,
+    ImportItemStatus,
+    OwnershipModel,
+    ReservationStatus,
+)
 
 
 class OrganizationOut(BaseModel):
@@ -74,6 +80,20 @@ class ResolveUnmatchedImportIn(BaseModel):
     apartment_id: str
     check_in: datetime.date | None = None
     check_out: datetime.date | None = None
+
+
+class AuditLogEntryOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    action: AuditAction
+    entity_type: str
+    entity_id: str
+    summary: str
+    before_state: str | None
+    after_state: str | None
+    actor: str | None
+    created_at: datetime.datetime
 
 
 class DashboardSummaryOut(BaseModel):

@@ -8,11 +8,12 @@ production data.
 
 ## Status
 
-Domain model, database, deterministic reservation engine, iCal + KAMM importers, a dashboard
-service, an audit log, an authenticated FastAPI layer, and a React UI (login, Dashboard, Calendar,
-Reservations, Apartments, KAMM Review, Audit Log) are built and tested end-to-end — verified live
-in a browser, not just unit tests. Still missing: G2/G6 shared-queue ingestion, Gmail connectivity,
-real user accounts (currently one shared password), and real visual design.
+Domain model, database, deterministic reservation engine, iCal + KAMM + shared-inventory (G2/G6)
+importers, a dashboard service, an audit log, an authenticated FastAPI layer, and a React UI (login,
+Dashboard, Calendar, Reservations, Apartments, KAMM Review, Shared Queue, Audit Log) are built and
+tested end-to-end — verified live in a browser, not just unit tests. Still missing: Gmail
+connectivity, an automation scheduler to actually trigger the iCal syncs periodically, real user
+accounts (currently one shared password), and real visual design.
 
 ## What's here
 
@@ -26,7 +27,16 @@ real user accounts (currently one shared password), and real visual design.
 - `src/gs_pms/shared_inventory.py` — the shared-inventory (e.g. Airbnb `AIRBNB-G2-G6`) assignment
   engine: exactly one physical apartment free → auto-assign; zero free → `CONFLICT`, no reservation
   created; two or more free → `REVIEW`, operator must choose explicitly. A shared event can never
-  produce more than one physical reservation.
+  produce more than one physical reservation. `resolve_shared_queue_item` always re-validates
+  availability live at commit time and never silently auto-books even an unambiguous `AUTO_ASSIGN` -
+  it still requires an explicit, logged operator action, same as the reference `gs-pms-frontend` UI.
+- `src/gs_pms/importers/shared_ical.py` — turns a shared feed's events into `SharedQueueItem` rows
+  with a fresh decision snapshot (an event alone never identifies a physical apartment - that's what
+  the assignment engine is for). Reuses `ical.py`'s VEVENT parsing. Never touches an item once it's
+  resolved, even if the feed later shows different dates for the same event. Reconciles removals the
+  same way as the single-apartment importer: an unresolved item that vanishes is just dropped from
+  the queue (it never became a reservation); a resolved item that vanishes cancels its reservation,
+  capped by the same safety threshold so a bad fetch can't mass-cancel.
 - `src/gs_pms/seed.py` — seeds the confirmed 17-apartment portfolio (11 AMM + 6 KAMM, A54 active).
 - `src/gs_pms/importers/ical.py` — iCal importer for single-apartment Booking/Airbnb feeds. Parses
   VEVENTs, syncs each one through `upsert_reservation_from_external`, and reconciles cancellations
@@ -65,24 +75,26 @@ real user accounts (currently one shared password), and real visual design.
   system yet, but every route except `/health` and `/auth/*` requires a valid session.
 - `src/gs_pms/api/` — FastAPI layer over the domain services: `/apartments`, `/reservations`
   (list/create/cancel, 409 on conflict, `from_date`/`to_date` range filtering for the calendar view),
-  `/kamm/unmatched` (list/resolve), `/dashboard/summary`, `/audit`, `/auth/login`, `/auth/logout`,
-  `/auth/session`. Seeds the portfolio on first run if the database is empty. CORS is scoped to the
-  local Vite dev server with credentials enabled.
+  `/kamm/unmatched` (list/resolve), `/shared-queue` (list with a live-recomputed decision/apartment
+  options, resolve), `/dashboard/summary`, `/audit`, `/auth/login`, `/auth/logout`, `/auth/session`.
+  Seeds the portfolio on first run if the database is empty. CORS is scoped to the local Vite dev
+  server with credentials enabled.
 - `web/` — a React + Vite + TypeScript UI, gated behind a login screen: **Dashboard** (today's
   arrivals/departures/in-house, upcoming arrivals, KAMM review count), **Calendar** (month grid,
   apartments as columns/dates as rows like a real property calendar, click a block for reservation
   details), **Reservations** (create/list/cancel, with the conflict error surfaced from the API),
-  **Apartments** (grouped by organization), **KAMM Review** (the actual operator workflow for
-  `UnmatchedImportItem`s — pick an apartment and dates, with a link straight to the Booking
-  extranet), and **Audit Log** (every recorded manual action, newest first). Functional, not yet
-  fully polished visually — see [gs-pms-frontend](https://gs-pms-frontend.vercel.app) for the level
-  of design this should eventually reach across every page.
+  **Apartments** (grouped by organization), **KAMM Review** and **Shared Queue** (the operator
+  workflows for `UnmatchedImportItem`s and `SharedQueueItem`s — pick an apartment, explicitly assign),
+  and **Audit Log** (every recorded manual action, newest first). Functional, not yet fully polished
+  visually — see [gs-pms-frontend](https://gs-pms-frontend.vercel.app) for the level of design this
+  should eventually reach across every page.
 - `tests/` — pytest suite proving the rules above, including the full G2/G6 four-case matrix, the
-  iCal importer's idempotency/cancellation/safety-threshold behavior, the KAMM pipeline against the
-  real notification email format, the API layer end-to-end (`test_api.py`), the auth gate
-  (`test_auth.py` — wrong password rejected, protected routes 401 without a session, logout actually
-  revokes access), and the audit log (`test_audit.py`, `test_audit_api.py` — entries created on
-  create/cancel/resolve, ordering, append-only).
+  iCal importer's idempotency/cancellation/safety-threshold behavior, the shared-feed importer's
+  never-touch-a-resolved-item and removal-reconciliation behavior, the KAMM pipeline against the
+  real notification email format, the API layer end-to-end (`test_api.py`, `test_shared_queue_api.py`),
+  the auth gate (`test_auth.py` — wrong password rejected, protected routes 401 without a session,
+  logout actually revokes access), and the audit log (`test_audit.py`, `test_audit_api.py` — entries
+  created on create/cancel/resolve, ordering, append-only).
 
 ## Why these rules
 
@@ -114,10 +126,10 @@ npm run dev
 - Actual Gmail connectivity (OAuth + fetching messages) to feed real emails into
   `process_kamm_booking_notification` — needs you to grant Gmail API access; the parsing/queueing/
   API/UI for resolving what it finds is already built and tested independently of that.
-- Shared iCal queue ingestion for `AIRBNB-G2-G6` (parse the shared feed into `SharedQueueItem` rows,
-  then run `shared_inventory.evaluate_shared_assignment` — separate from the single-apartment path
-  above since the apartment isn't known until assignment). Low urgency: no live Airbnb listing for
-  G2/G6 exists yet. The audit-log call for its resolution path is already wired in and tested.
+- An automation scheduler to actually call `sync_ical_feed`/`sync_shared_ical_feed` periodically -
+  right now both are only reachable via a script or the test suite, not a live trigger. Neither
+  importer is wired to a real feed URL yet either (no live Airbnb G2/G6 listing exists, and AMM/
+  KAMM `ChannelListing.feed_url`s aren't populated from real Booking/Airbnb data).
 - Real user accounts/roles — currently one shared password for everyone, so the audit log's `actor`
   field is always empty. Real accounts would let it actually say who did what.
-- Real visual design on the pages that haven't had a full pass yet (Login, Audit Log).
+- Real visual design on the pages that haven't had a full pass yet (Login, Audit Log, Shared Queue).

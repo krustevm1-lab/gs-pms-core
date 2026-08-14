@@ -8,6 +8,7 @@ from gs_pms.domain.enums import (
     ImportItemStatus,
     OwnershipModel,
     ReservationStatus,
+    SharedDecision,
 )
 
 
@@ -94,6 +95,36 @@ class AuditLogEntryOut(BaseModel):
     after_state: str | None
     actor: str | None
     created_at: datetime.datetime
+
+
+class SharedApartmentOptionOut(BaseModel):
+    apartment_id: str
+    apartment_code: str
+    available: bool
+
+
+class SharedQueueItemOut(BaseModel):
+    id: str
+    group_code: str
+    external_event_id: str
+    check_in: datetime.date
+    check_out: datetime.date
+    decision: SharedDecision
+    apartment_options: list[SharedApartmentOptionOut]
+    automatic_apartment_code: str | None
+    raw_summary: str | None
+    created_at: datetime.datetime
+
+
+class ResolveSharedQueueIn(BaseModel):
+    apartment_id: str | None = None
+    note: str | None = None
+
+
+class SharedResolveOut(BaseModel):
+    reservation_id: str
+    apartment_code: str
+    decision: SharedDecision
 
 
 class DashboardSummaryOut(BaseModel):

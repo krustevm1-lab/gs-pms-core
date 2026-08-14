@@ -4,6 +4,8 @@ import type {
   DashboardSummary,
   Reservation,
   ReservationCreateInput,
+  SharedQueueItem,
+  SharedResolveResult,
   UnmatchedImportItem,
 } from "./types";
 
@@ -93,6 +95,20 @@ export function getDashboardSummary(): Promise<DashboardSummary> {
 
 export function getAuditLog(): Promise<AuditLogEntry[]> {
   return request("/audit");
+}
+
+export function getSharedQueue(): Promise<SharedQueueItem[]> {
+  return request("/shared-queue");
+}
+
+export function resolveSharedQueueItem(
+  id: string,
+  input: { apartment_id?: string | null; note?: string | null },
+): Promise<SharedResolveResult> {
+  return request(`/shared-queue/${id}/resolve`, {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
 }
 
 export { ApiError };

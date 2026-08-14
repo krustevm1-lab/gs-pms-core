@@ -8,6 +8,7 @@ import Dashboard from "./pages/Dashboard";
 import KammReview from "./pages/KammReview";
 import Login from "./pages/Login";
 import Reservations from "./pages/Reservations";
+import SharedQueue from "./pages/SharedQueue";
 
 export default function App() {
   const [authenticated, setAuthenticated] = useState<boolean | null>(null);
@@ -42,6 +43,7 @@ export default function App() {
         <NavLink to="/reservations">Reservations</NavLink>
         <NavLink to="/apartments">Apartments</NavLink>
         <NavLink to="/kamm-review">KAMM Review</NavLink>
+        <NavLink to="/shared-queue">Shared Queue</NavLink>
         <NavLink to="/audit-log">Audit Log</NavLink>
         <button className="logout-button" onClick={handleLogout}>
           Sign out
@@ -55,6 +57,7 @@ export default function App() {
           <Route path="/reservations" element={<Reservations />} />
           <Route path="/apartments" element={<Apartments />} />
           <Route path="/kamm-review" element={<KammReview />} />
+          <Route path="/shared-queue" element={<SharedQueue />} />
           <Route path="/audit-log" element={<AuditLog />} />
         </Routes>
       </main>

@@ -88,3 +88,30 @@ export type AuditLogEntry = {
   actor: string | null;
   created_at: string;
 };
+
+export type SharedDecision = "AUTO_ASSIGN" | "REVIEW" | "CONFLICT";
+
+export type SharedApartmentOption = {
+  apartment_id: string;
+  apartment_code: string;
+  available: boolean;
+};
+
+export type SharedQueueItem = {
+  id: string;
+  group_code: string;
+  external_event_id: string;
+  check_in: string;
+  check_out: string;
+  decision: SharedDecision;
+  apartment_options: SharedApartmentOption[];
+  automatic_apartment_code: string | null;
+  raw_summary: string | null;
+  created_at: string;
+};
+
+export type SharedResolveResult = {
+  reservation_id: string;
+  apartment_code: string;
+  decision: SharedDecision;
+};

@@ -7,7 +7,10 @@ Three things enforce "only used for the right reasons, nothing edited":
   2. Search queries are fixed, named constants (KAMM_BOOKING_QUERY,
      AIRBNB_CONFIRMATION_QUERY) matching the exact sender/subject patterns
      confirmed against real emails - never an open-ended "search the inbox"
-     capability. Nothing in this codebase constructs an arbitrary query.
+     capability. The only thing ever layered on top is a computed `after:`
+     date bound (see airbnb_confirmation_query) to stop old, already-resolved
+     confirmations from resurfacing - it can only narrow the fixed query in
+     time, never change who or what it matches.
   3. The OAuth consent itself is never something this code (or Claude)
      completes on its own - see scripts/gmail_authorize.py. The first-run
      flow opens a real browser window; a human has to actually be there to
@@ -36,6 +39,24 @@ TOKEN_PATH = PROJECT_ROOT / "gmail_token.json"
 # for. Confirmed against real emails during development (2026-08-15).
 KAMM_BOOKING_QUERY = 'from:booking.com "Нова резервация"'
 AIRBNB_CONFIRMATION_QUERY = 'from:automated@airbnb.com subject:"Reservation confirmed"'
+
+AIRBNB_CONFIRMATION_LOOKBACK_DAYS = 365
+
+
+def airbnb_confirmation_query(now: datetime.datetime | None = None) -> str:
+    """AIRBNB_CONFIRMATION_QUERY, bounded to roughly the last year of email.
+
+    A real sync (2026-08-15) surfaced six confirmations for stays already
+    completed in 2025 - still sitting in the inbox, matching the query, but
+    nothing left to do about them. Gmail's `after:` filters by when the
+    email was *received*, not any date in its content; since a confirmation
+    is always sent at/near booking time, this reliably drops stale
+    confirmations without changing what kind of email the query can ever
+    match (still sender + subject only, just time-bounded).
+    """
+    now = now or datetime.datetime.now(datetime.timezone.utc)
+    since = now - datetime.timedelta(days=AIRBNB_CONFIRMATION_LOOKBACK_DAYS)
+    return f'{AIRBNB_CONFIRMATION_QUERY} after:{since.strftime("%Y/%m/%d")}'
 
 
 class GmailNotAuthorizedError(Exception):

@@ -13,9 +13,9 @@ from sqlalchemy.orm import Session
 from gs_pms.api.deps import get_session
 from gs_pms.api.schemas import GmailSyncOut
 from gs_pms.gmail_client import (
-    AIRBNB_CONFIRMATION_QUERY,
     KAMM_BOOKING_QUERY,
     GmailNotAuthorizedError,
+    airbnb_confirmation_query,
     fetch_messages,
     get_gmail_service,
 )
@@ -53,7 +53,7 @@ def sync_kamm_notifications(session: Session = Depends(get_session)) -> GmailSyn
 @router.post("/sync-airbnb-confirmations", response_model=GmailSyncOut)
 def sync_airbnb_confirmations(session: Session = Depends(get_session)) -> GmailSyncOut:
     service = _service()
-    messages = fetch_messages(service, AIRBNB_CONFIRMATION_QUERY)
+    messages = fetch_messages(service, airbnb_confirmation_query())
 
     enriched = 0
     queued = 0

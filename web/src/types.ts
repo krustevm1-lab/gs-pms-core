@@ -26,6 +26,10 @@ export type Reservation = {
   status: ReservationStatus;
   negotiated_by: string | null;
   notes: string | null;
+  // Decimal fields serialize as strings (precision-safe), not JSON numbers.
+  price: string | null;
+  commission: string | null;
+  currency: string | null;
   created_at: string;
   updated_at: string;
   cancelled_at: string | null;
@@ -39,6 +43,9 @@ export type ReservationCreateInput = {
   external_reservation_id?: string | null;
   negotiated_by?: string | null;
   notes?: string | null;
+  price?: number | null;
+  commission?: number | null;
+  currency?: string | null;
 };
 
 export type UnmatchedImportItem = {

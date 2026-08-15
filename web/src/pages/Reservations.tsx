@@ -19,6 +19,9 @@ export default function Reservations() {
     check_out: "",
     negotiated_by: "",
     notes: "",
+    price: "",
+    commission: "",
+    currency: "BGN",
   });
 
   function refresh(apartmentId: string) {
@@ -54,8 +57,11 @@ export default function Reservations() {
         check_out: form.check_out,
         negotiated_by: form.negotiated_by || null,
         notes: form.notes || null,
+        price: form.price ? Number(form.price) : null,
+        commission: form.commission ? Number(form.commission) : null,
+        currency: form.currency || null,
       });
-      setForm((f) => ({ ...f, check_in: "", check_out: "", notes: "" }));
+      setForm((f) => ({ ...f, check_in: "", check_out: "", notes: "", price: "", commission: "" }));
       refresh(filterApartmentId);
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
@@ -145,6 +151,38 @@ export default function Reservations() {
             />
           </label>
 
+          <label>
+            Price
+            <input
+              type="number"
+              step="0.01"
+              min="0"
+              value={form.price}
+              onChange={(e) => setForm({ ...form, price: e.target.value })}
+              placeholder="0.00"
+            />
+          </label>
+
+          <label>
+            Commission
+            <input
+              type="number"
+              step="0.01"
+              min="0"
+              value={form.commission}
+              onChange={(e) => setForm({ ...form, commission: e.target.value })}
+              placeholder="0.00"
+            />
+          </label>
+
+          <label>
+            Currency
+            <select value={form.currency} onChange={(e) => setForm({ ...form, currency: e.target.value })}>
+              <option value="BGN">BGN</option>
+              <option value="EUR">EUR</option>
+            </select>
+          </label>
+
           <button type="submit" className="primary">
             Create reservation
           </button>
@@ -186,6 +224,8 @@ export default function Reservations() {
                 <th>Check-in</th>
                 <th>Check-out</th>
                 <th>Status</th>
+                <th>Price</th>
+                <th>Commission</th>
                 <th>Notes</th>
                 <th></th>
               </tr>
@@ -204,6 +244,8 @@ export default function Reservations() {
                       {r.status}
                     </span>
                   </td>
+                  <td>{r.price ? `${r.price} ${r.currency ?? ""}`.trim() : "—"}</td>
+                  <td>{r.commission ? `${r.commission} ${r.currency ?? ""}`.trim() : "—"}</td>
                   <td>{r.notes ?? "—"}</td>
                   <td>
                     {r.status === "ACTIVE" && (

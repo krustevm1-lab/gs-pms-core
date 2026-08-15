@@ -1,4 +1,5 @@
 import datetime
+import decimal
 
 from pydantic import BaseModel, ConfigDict
 
@@ -41,6 +42,9 @@ class ReservationOut(BaseModel):
     status: ReservationStatus
     negotiated_by: str | None
     notes: str | None
+    price: decimal.Decimal | None
+    commission: decimal.Decimal | None
+    currency: str | None
     created_at: datetime.datetime
     updated_at: datetime.datetime
     cancelled_at: datetime.datetime | None
@@ -54,6 +58,9 @@ class ReservationCreateIn(BaseModel):
     external_reservation_id: str | None = None
     negotiated_by: str | None = None
     notes: str | None = None
+    price: decimal.Decimal | None = None
+    commission: decimal.Decimal | None = None
+    currency: str | None = None
 
 
 class ReservationConflictOut(BaseModel):

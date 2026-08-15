@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import datetime
+import decimal
 import uuid
 
 from sqlalchemy import (
@@ -8,6 +9,7 @@ from sqlalchemy import (
     Enum,
     ForeignKey,
     Integer,
+    Numeric,
     String,
     Table,
     UniqueConstraint,
@@ -123,6 +125,10 @@ class Reservation(Base):
 
     negotiated_by: Mapped[str | None] = mapped_column(String, nullable=True)
     notes: Mapped[str | None] = mapped_column(String, nullable=True)
+
+    price: Mapped[decimal.Decimal | None] = mapped_column(Numeric(10, 2), nullable=True)
+    commission: Mapped[decimal.Decimal | None] = mapped_column(Numeric(10, 2), nullable=True)
+    currency: Mapped[str | None] = mapped_column(String, nullable=True)
 
     shared_inventory_group_id: Mapped[str | None] = mapped_column(
         ForeignKey("shared_inventory_groups.id"), nullable=True

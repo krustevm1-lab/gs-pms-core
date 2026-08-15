@@ -85,6 +85,29 @@ def test_create_and_list_reservation(client: TestClient):
     assert len(list_response.json()) == 1
 
 
+def test_create_reservation_with_price_commission(client: TestClient):
+    apartment_id = _apartment_id(client, "A5")
+
+    response = client.post(
+        "/reservations",
+        json={
+            "apartment_id": apartment_id,
+            "channel": "DIRECT",
+            "check_in": "2026-09-10",
+            "check_out": "2026-09-15",
+            "price": 450,
+            "commission": 45.5,
+            "currency": "BGN",
+        },
+    )
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["price"] == "450"
+    assert body["commission"] == "45.5"
+    assert body["currency"] == "BGN"
+
+
 def test_conflicting_reservation_returns_409(client: TestClient):
     apartment_id = _apartment_id(client, "A5")
 

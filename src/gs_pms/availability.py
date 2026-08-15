@@ -8,6 +8,7 @@ The check-out date is never an occupied night, so a reservation ending on
 from __future__ import annotations
 
 import datetime
+import decimal
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -80,6 +81,9 @@ def create_reservation(
     negotiated_by: str | None = None,
     notes: str | None = None,
     shared_inventory_group_id: str | None = None,
+    price: decimal.Decimal | None = None,
+    commission: decimal.Decimal | None = None,
+    currency: str | None = None,
 ) -> Reservation:
     conflicts = find_conflicts(session, apartment_id, check_in, check_out)
 
@@ -96,6 +100,9 @@ def create_reservation(
         negotiated_by=negotiated_by,
         notes=notes,
         shared_inventory_group_id=shared_inventory_group_id,
+        price=price,
+        commission=commission,
+        currency=currency,
         status=ReservationStatus.ACTIVE,
     )
 

@@ -1,4 +1,5 @@
 import datetime
+import decimal
 
 import pytest
 from sqlalchemy import select
@@ -34,6 +35,41 @@ def test_checkout_day_is_not_occupied(seeded_session):
     assert is_apartment_available(
         seeded_session, a5.id, datetime.date(2026, 8, 15), datetime.date(2026, 8, 18)
     )
+
+
+def test_price_commission_currency_are_stored(seeded_session):
+    a5 = _get_apartment(seeded_session, "A5")
+
+    reservation = create_reservation(
+        seeded_session,
+        apartment_id=a5.id,
+        channel=Channel.DIRECT,
+        check_in=datetime.date(2026, 8, 10),
+        check_out=datetime.date(2026, 8, 15),
+        price=decimal.Decimal("450.00"),
+        commission=decimal.Decimal("45.00"),
+        currency="BGN",
+    )
+
+    assert reservation.price == decimal.Decimal("450.00")
+    assert reservation.commission == decimal.Decimal("45.00")
+    assert reservation.currency == "BGN"
+
+
+def test_price_commission_default_to_none(seeded_session):
+    a5 = _get_apartment(seeded_session, "A5")
+
+    reservation = create_reservation(
+        seeded_session,
+        apartment_id=a5.id,
+        channel=Channel.DIRECT,
+        check_in=datetime.date(2026, 8, 10),
+        check_out=datetime.date(2026, 8, 15),
+    )
+
+    assert reservation.price is None
+    assert reservation.commission is None
+    assert reservation.currency is None
 
 
 def test_overlapping_stay_is_a_conflict(seeded_session):

@@ -26,6 +26,9 @@ def reservation_to_out(reservation: Reservation) -> ReservationOut:
         status=reservation.status,
         negotiated_by=reservation.negotiated_by,
         notes=reservation.notes,
+        price=reservation.price,
+        commission=reservation.commission,
+        currency=reservation.currency,
         created_at=reservation.created_at,
         updated_at=reservation.updated_at,
         cancelled_at=reservation.cancelled_at,
@@ -72,6 +75,9 @@ def create_reservation_endpoint(
             external_reservation_id=payload.external_reservation_id,
             negotiated_by=payload.negotiated_by,
             notes=payload.notes,
+            price=payload.price,
+            commission=payload.commission,
+            currency=payload.currency,
         )
         session.commit()
     except ReservationConflictError as exc:

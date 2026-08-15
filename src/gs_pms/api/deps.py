@@ -1,20 +1,15 @@
-import os
 from collections.abc import Generator
-from pathlib import Path
 
+from alembic import command
+from alembic.config import Config as AlembicConfig
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from gs_pms.db import init_db, make_engine, make_session_factory
+from gs_pms.db import PROJECT_ROOT, get_database_url, make_engine, make_session_factory
 from gs_pms.domain.models import Organization
 from gs_pms.seed import seed_portfolio
 
-# Anchored to the project root (not the process cwd), so the dev DB always
-# lands in the repo regardless of which directory a launcher runs uvicorn from.
-_PROJECT_ROOT = Path(__file__).resolve().parents[3]
-_DEFAULT_DATABASE_URL = f"sqlite:///{(_PROJECT_ROOT / 'gs_pms.db').as_posix()}"
-
-_DATABASE_URL = os.environ.get("GS_PMS_DATABASE_URL", _DEFAULT_DATABASE_URL)
+_DATABASE_URL = get_database_url()
 
 _engine = make_engine(_DATABASE_URL)
 _session_factory = make_session_factory(_engine)
@@ -25,8 +20,19 @@ def get_session() -> Generator[Session, None, None]:
         yield session
 
 
+def run_migrations() -> None:
+    """Brings the database up to the latest schema via Alembic, in place -
+    replaces the old Base.metadata.create_all() call, which only created
+    missing tables and silently did nothing on an actual schema change to
+    an existing table (the exact bug that motivated adding Alembic)."""
+    cfg = AlembicConfig(str(PROJECT_ROOT / "alembic.ini"))
+    cfg.set_main_option("script_location", str(PROJECT_ROOT / "migrations"))
+    cfg.set_main_option("sqlalchemy.url", _DATABASE_URL)
+    command.upgrade(cfg, "head")
+
+
 def init_and_seed_if_empty() -> None:
-    init_db(_engine)
+    run_migrations()
 
     with _session_factory() as session:
         has_data = session.execute(select(Organization)).first() is not None

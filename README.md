@@ -9,17 +9,20 @@ production data.
 ## Status
 
 Domain model, database, deterministic reservation engine, iCal + KAMM + shared-inventory (G2/G6)
-importers, feed configuration/manual-sync, a dashboard service, an audit log, an authenticated
-FastAPI layer, and a React UI (login, Dashboard, Calendar, Reservations, Apartments, KAMM Review,
-Shared Queue, Calendar Feeds, Audit Log) are built and tested end-to-end — verified live in a
-browser, not just unit tests. Still missing: Gmail connectivity, an automation scheduler to trigger
-syncs on its own instead of a manual button, real user accounts (currently one shared password),
-and real visual design.
+importers, feed configuration/manual-sync, Alembic migrations, a dashboard service, an audit log,
+an authenticated FastAPI layer, and a React UI (login, Dashboard, Calendar, Reservations,
+Apartments, KAMM Review, Shared Queue, Calendar Feeds, Audit Log) are built and tested end-to-end —
+verified live in a browser, not just unit tests. **Real Booking/Airbnb feeds are connected** for
+most AMM apartments (7065, C22, C26, G14, A2, A5, A61, A87) and the AIRBNB-G2-G6 shared listing —
+29 real reservations synced in as of 2026-08-15. Still missing: Gmail connectivity, an automation
+scheduler to trigger syncs on its own instead of a manual button, real user accounts (currently one
+shared password), and real visual design.
 
-**No migrations tool (no Alembic).** Schema changes only apply to a fresh database — an existing
-dev `gs_pms.db` with an older schema will throw `OperationalError: no such column` until you delete
-it and let it recreate. Hit this for real once already (adding columns to `SharedInventoryGroup`)
-so this needs a real answer before there's production data worth preserving across schema changes.
+**Migrations**: schema changes go through Alembic now (`migrations/`), not `create_all`. Run
+`alembic revision --autogenerate -m "..."` after changing a model, then `alembic upgrade head` (or
+just restart the app — `run_migrations()` in `api/deps.py` runs it automatically on startup). Hit a
+real `OperationalError: no such column` from schema drift before this was wired in (adding columns
+to `SharedInventoryGroup`) — exactly the failure mode this exists to prevent.
 
 ## What's here
 
@@ -140,12 +143,13 @@ npm run dev
 - Actual Gmail connectivity (OAuth + fetching messages) to feed real emails into
   `process_kamm_booking_notification` — needs you to grant Gmail API access; the parsing/queueing/
   API/UI for resolving what it finds is already built and tested independently of that.
-- Real feed URLs — the Calendar Feeds page can configure and sync them now, but you still need to
-  paste in the actual Booking/Airbnb iCal URLs for AMM apartments and the G2/G6 shared listing (once
-  it exists) from their respective extranets.
+- Two things the first real sync surfaced, waiting on you: a real G2/G6 shared event sitting in
+  `REVIEW` (needs a manual pick), and 5 Airbnb events across C22/G14/A87 skipped as conflicting with
+  an existing Booking reservation on the same apartment (likely the same real stay showing on both
+  channels — needs a human look, not a guess).
+- A54's feed URLs weren't provided yet, if it should have one.
 - An automation scheduler to trigger `/sync` periodically instead of the manual button — everything
   it would call is already built and tested.
-- A real migrations tool (Alembic) — see the schema-drift note above.
 - Real user accounts/roles — currently one shared password for everyone, so the audit log's `actor`
   field is always empty. Real accounts would let it actually say who did what.
 - Real visual design on the pages that haven't had a full pass yet (Login, Audit Log, Shared Queue,

@@ -562,6 +562,25 @@ a:has(> .stat-card) {
   z-index: 1;
 }
 
+.calendar-org-header {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  background: var(--page);
+  top: 0;
+}
+
+.calendar-table thead tr:nth-child(2) th {
+  top: 33px;
+}
+
+/* Thick divider between the AMM and KAMM apartment blocks, matching the
+   legacy sheet's visual separation of the two companies. */
+.calendar-group-divider {
+  border-right: 3px solid var(--ink-secondary) !important;
+}
+
 .calendar-date-col {
   position: sticky;
   left: 0;

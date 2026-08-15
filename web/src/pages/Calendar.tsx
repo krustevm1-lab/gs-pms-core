@@ -71,6 +71,24 @@ export default function Calendar() {
     [apartments, apartmentFilter],
   );
 
+  // Grouped by organization - AMM block, then KAMM block, matching the
+  // legacy sheet's layout ("АММ 95 ЕООД" / "КАММ 2000 ЕООД" as separate
+  // header blocks) rather than one flat undifferentiated column list.
+  const ammApartments = useMemo(
+    () => visibleApartments.filter((a) => a.organization.name.startsWith("AMM")),
+    [visibleApartments],
+  );
+  const kammApartments = useMemo(
+    () => visibleApartments.filter((a) => a.organization.name.startsWith("KAMM")),
+    [visibleApartments],
+  );
+  const orderedApartments = useMemo(
+    () => [...ammApartments, ...kammApartments],
+    [ammApartments, kammApartments],
+  );
+  const showDivider = ammApartments.length > 0 && kammApartments.length > 0;
+  const dividerIndex = ammApartments.length - 1;
+
   const occupancy = useMemo(() => {
     const map = new Map<string, Reservation>();
     for (const reservation of reservations) {
@@ -124,9 +142,25 @@ export default function Calendar() {
           <table className="calendar-table">
             <thead>
               <tr>
-                <th className="calendar-date-col">Date</th>
-                {visibleApartments.map((a) => (
-                  <th key={a.id}>{a.code}</th>
+                <th className="calendar-date-col" rowSpan={2}>
+                  Date
+                </th>
+                {ammApartments.length > 0 && (
+                  <th className="calendar-org-header" colSpan={ammApartments.length}>
+                    AMM
+                  </th>
+                )}
+                {kammApartments.length > 0 && (
+                  <th className="calendar-org-header calendar-group-divider" colSpan={kammApartments.length}>
+                    KAMM
+                  </th>
+                )}
+              </tr>
+              <tr>
+                {orderedApartments.map((a, index) => (
+                  <th key={a.id} className={showDivider && index === dividerIndex ? "calendar-group-divider" : ""}>
+                    {a.code}
+                  </th>
                 ))}
               </tr>
             </thead>
@@ -136,10 +170,11 @@ export default function Calendar() {
                   <th className="calendar-date-col">
                     {day.day} <span className="subtitle">{day.weekday}</span>
                   </th>
-                  {visibleApartments.map((a) => {
+                  {orderedApartments.map((a, index) => {
                     const reservation = occupancy.get(`${day.date}|${a.id}`);
+                    const dividerClass = showDivider && index === dividerIndex ? " calendar-group-divider" : "";
                     return (
-                      <td key={a.id} className={reservation ? "occupied" : "free"}>
+                      <td key={a.id} className={(reservation ? "occupied" : "free") + dividerClass}>
                         {reservation && (
                           <button
                             className={`occupancy-block legend-${reservation.channel}`}

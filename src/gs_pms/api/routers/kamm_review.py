@@ -39,6 +39,7 @@ def resolve_unmatched(
             payload.apartment_id,
             check_in=payload.check_in,
             check_out=payload.check_out,
+            guest_name=payload.guest_name,
         )
     except ValueError as exc:
         session.rollback()

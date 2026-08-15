@@ -139,6 +139,9 @@ def upsert_reservation_from_external(
     cancelled: bool = False,
     guest_id: str | None = None,
     notes: str | None = None,
+    price: decimal.Decimal | None = None,
+    commission: decimal.Decimal | None = None,
+    currency: str | None = None,
 ) -> tuple[Reservation, SyncAction]:
     """Idempotent sync entry point for importers (iCal / Gmail / etc).
 
@@ -179,6 +182,9 @@ def upsert_reservation_from_external(
             external_reservation_id=external_reservation_id,
             guest_id=guest_id,
             notes=notes,
+            price=price,
+            commission=commission,
+            currency=currency,
         )
         return reservation, SyncAction.CREATED
 
@@ -219,6 +225,12 @@ def upsert_reservation_from_external(
 
     if guest_id is not None:
         existing.guest_id = guest_id
+    if price is not None:
+        existing.price = price
+    if commission is not None:
+        existing.commission = commission
+    if currency is not None:
+        existing.currency = currency
 
     session.flush()
 

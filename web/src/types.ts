@@ -57,9 +57,20 @@ export type UnmatchedImportItem = {
   guest_name: string | null;
   room_type_label: string | null;
   extranet_url: string | null;
+  price: string | null;
+  commission: string | null;
+  currency: string | null;
   reason: string | null;
   status: ImportItemStatus;
   created_at: string;
+};
+
+export type GmailSyncResult = {
+  messages_seen: number;
+  queued_for_review: number;
+  enriched: number;
+  skipped: number;
+  reasons: string[];
 };
 
 export type ApiConflictDetail = {

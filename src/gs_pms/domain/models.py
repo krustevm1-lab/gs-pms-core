@@ -228,6 +228,10 @@ class UnmatchedImportItem(Base):
     extranet_url: Mapped[str | None] = mapped_column(String, nullable=True)
     raw_source_text: Mapped[str | None] = mapped_column(String, nullable=True)
 
+    price: Mapped[decimal.Decimal | None] = mapped_column(Numeric(10, 2), nullable=True)
+    commission: Mapped[decimal.Decimal | None] = mapped_column(Numeric(10, 2), nullable=True)
+    currency: Mapped[str | None] = mapped_column(String, nullable=True)
+
     reason: Mapped[str | None] = mapped_column(String, nullable=True)
 
     status: Mapped[ImportItemStatus] = mapped_column(

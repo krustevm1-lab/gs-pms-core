@@ -1,22 +1,33 @@
 import { useEffect, useState } from "react";
-import { getApartments, getUnmatchedKammItems, resolveUnmatchedKammItem } from "../api";
-import type { Apartment, UnmatchedImportItem } from "../types";
+import {
+  getApartments,
+  getUnmatchedKammItems,
+  resolveUnmatchedKammItem,
+  syncGmailAirbnbConfirmations,
+  syncGmailKammNotifications,
+} from "../api";
+import type { Apartment, GmailSyncResult, UnmatchedImportItem } from "../types";
 
 const KAMM_CODES = ["76", "77", "78", "92", "28", "29"];
+
+type Draft = { apartment_id: string; check_in: string; check_out: string; guest_name: string };
 
 export default function KammReview() {
   const [items, setItems] = useState<UnmatchedImportItem[]>([]);
   const [apartments, setApartments] = useState<Apartment[]>([]);
   const [loading, setLoading] = useState(true);
-  const [drafts, setDrafts] = useState<Record<string, { apartment_id: string; check_in: string; check_out: string }>>({});
+  const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [syncing, setSyncing] = useState<"kamm" | "airbnb" | null>(null);
+  const [syncResult, setSyncResult] = useState<{ source: string; result: GmailSyncResult } | null>(null);
+  const [syncError, setSyncError] = useState("");
 
   function refresh() {
     setLoading(true);
     Promise.all([getUnmatchedKammItems(), getApartments()])
       .then(([queueItems, allApartments]) => {
         setItems(queueItems);
-        setApartments(allApartments.filter((a) => KAMM_CODES.includes(a.code)));
+        setApartments(allApartments);
         setDrafts((prev) => {
           const next = { ...prev };
           for (const item of queueItems) {
@@ -25,6 +36,7 @@ export default function KammReview() {
                 apartment_id: "",
                 check_in: item.check_in ?? "",
                 check_out: item.check_out ?? "",
+                guest_name: item.guest_name ?? "",
               };
             }
           }
@@ -36,13 +48,29 @@ export default function KammReview() {
 
   useEffect(refresh, []);
 
-  function draftFor(item: UnmatchedImportItem) {
-    return drafts[item.id] ?? { apartment_id: "", check_in: item.check_in ?? "", check_out: item.check_out ?? "" };
+  function apartmentsFor(item: UnmatchedImportItem): Apartment[] {
+    // KAMM's Booking notification is only ever for the KAMM property; an Airbnb-only
+    // booking could belong to any apartment, so it isn't restricted the same way.
+    if (item.channel === "BOOKING") {
+      return apartments.filter((a) => KAMM_CODES.includes(a.code));
+    }
+    return apartments;
   }
 
-  function updateDraft(id: string, patch: Partial<{ apartment_id: string; check_in: string; check_out: string }>) {
+  function draftFor(item: UnmatchedImportItem): Draft {
+    return (
+      drafts[item.id] ?? {
+        apartment_id: "",
+        check_in: item.check_in ?? "",
+        check_out: item.check_out ?? "",
+        guest_name: item.guest_name ?? "",
+      }
+    );
+  }
+
+  function updateDraft(id: string, patch: Partial<Draft>) {
     setDrafts((prev) => {
-      const base = prev[id] ?? { apartment_id: "", check_in: "", check_out: "" };
+      const base = prev[id] ?? { apartment_id: "", check_in: "", check_out: "", guest_name: "" };
       return { ...prev, [id]: { ...base, ...patch } };
     });
   }
@@ -61,6 +89,7 @@ export default function KammReview() {
         apartment_id: draft.apartment_id,
         check_in: draft.check_in,
         check_out: draft.check_out,
+        guest_name: draft.guest_name || null,
       });
       refresh();
     } catch (err) {
@@ -71,14 +100,64 @@ export default function KammReview() {
     }
   }
 
+  async function runSync(source: "kamm" | "airbnb") {
+    setSyncing(source);
+    setSyncError("");
+    try {
+      const result =
+        source === "kamm" ? await syncGmailKammNotifications() : await syncGmailAirbnbConfirmations();
+      setSyncResult({ source, result });
+      refresh();
+    } catch (err) {
+      setSyncError(err instanceof Error ? err.message : "Could not sync Gmail.");
+    } finally {
+      setSyncing(null);
+    }
+  }
+
   return (
     <div>
       <h1>KAMM review queue</h1>
       <p className="subtitle">
         Booking's notification email for KAMM only ever carries a reservation number and a link to
-        the extranet — no guest name, check-out date, or room. Open the extranet link, read the
-        real details, then complete each item below.
+        the extranet — no guest name, check-out date, or room. Airbnb-only bookings that don't
+        match an existing reservation by exact dates land here too. Complete each item below.
       </p>
+
+      <section className="card">
+        <div className="row-between">
+          <div>
+            <p className="eyebrow">Gmail import</p>
+            <h2>Sync now</h2>
+          </div>
+          <div style={{ display: "flex", gap: 8 }}>
+            <button
+              className="secondary"
+              disabled={syncing !== null}
+              onClick={() => runSync("kamm")}
+            >
+              {syncing === "kamm" ? "Syncing…" : "Sync KAMM Booking emails"}
+            </button>
+            <button
+              className="secondary"
+              disabled={syncing !== null}
+              onClick={() => runSync("airbnb")}
+            >
+              {syncing === "airbnb" ? "Syncing…" : "Sync Airbnb confirmations"}
+            </button>
+          </div>
+        </div>
+        {syncResult && (
+          <p className="subtitle">
+            {syncResult.source === "kamm" ? "KAMM Booking" : "Airbnb confirmation"} sync: checked{" "}
+            {syncResult.result.messages_seen} email(s)
+            {syncResult.result.enriched > 0 && `, enriched ${syncResult.result.enriched}`}
+            {syncResult.result.queued_for_review > 0 && `, queued ${syncResult.result.queued_for_review} for review`}
+            {syncResult.result.skipped > 0 && `, skipped ${syncResult.result.skipped}`}.
+          </p>
+        )}
+        {syncError && <p className="error">{syncError}</p>}
+      </section>
 
       {loading ? (
         <p>Loading…</p>
@@ -93,12 +172,21 @@ export default function KammReview() {
             <section className="card" key={item.id}>
               <div className="row-between">
                 <div>
-                  <p className="eyebrow">KAMM · Booking</p>
+                  <p className="eyebrow">{item.channel === "BOOKING" ? "KAMM · Booking" : "Airbnb · confirmation email"}</p>
                   <strong>Reservation {item.external_reservation_id}</strong>
                   <span className="pill pill-pending" style={{ marginLeft: 8 }}>
                     PENDING
                   </span>
                   <p className="subtitle">{item.reason}</p>
+                  {(item.guest_name || item.price || item.commission) && (
+                    <p className="subtitle">
+                      {item.guest_name && `Guest: ${item.guest_name}`}
+                      {item.guest_name && (item.price || item.commission) && " · "}
+                      {item.price && `Price: ${item.price} ${item.currency ?? ""}`.trim()}
+                      {item.price && item.commission && " · "}
+                      {item.commission && `Commission: ${item.commission} ${item.currency ?? ""}`.trim()}
+                    </p>
+                  )}
                 </div>
                 {item.extranet_url && (
                   <a className="link" href={item.extranet_url} target="_blank" rel="noreferrer">
@@ -115,7 +203,7 @@ export default function KammReview() {
                     onChange={(e) => updateDraft(item.id, { apartment_id: e.target.value })}
                   >
                     <option value="">Select…</option>
-                    {apartments.map((a) => (
+                    {apartmentsFor(item).map((a) => (
                       <option key={a.id} value={a.id}>
                         {a.code}
                       </option>
@@ -124,7 +212,7 @@ export default function KammReview() {
                 </label>
 
                 <label>
-                  Check-in {item.check_in && <span title="From the email subject - not confirmed">(unconfirmed hint)</span>}
+                  Check-in {item.check_in && <span title="From the email - not necessarily confirmed">(hint)</span>}
                   <input
                     type="date"
                     value={draft.check_in}
@@ -138,6 +226,16 @@ export default function KammReview() {
                     type="date"
                     value={draft.check_out}
                     onChange={(e) => updateDraft(item.id, { check_out: e.target.value })}
+                  />
+                </label>
+
+                <label>
+                  Guest name
+                  <input
+                    type="text"
+                    value={draft.guest_name}
+                    onChange={(e) => updateDraft(item.id, { guest_name: e.target.value })}
+                    placeholder="Optional"
                   />
                 </label>
 

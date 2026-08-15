@@ -14,9 +14,15 @@ an authenticated FastAPI layer, and a React UI (login, Dashboard, Calendar, Rese
 Apartments, KAMM Review, Shared Queue, Calendar Feeds, Audit Log) are built and tested end-to-end —
 verified live in a browser, not just unit tests. **Real Booking/Airbnb feeds are connected** for
 most AMM apartments (7065, C22, C26, G14, A2, A5, A61, A87) and the AIRBNB-G2-G6 shared listing —
-29 real reservations synced in as of 2026-08-15. Still missing: Gmail connectivity, an automation
-scheduler to trigger syncs on its own instead of a manual button, real user accounts (currently one
-shared password), and real visual design.
+29 real reservations synced in as of 2026-08-15.
+
+**Gmail is now connected** (read-only, scoped to two fixed queries — see `gmail_client.py`), feeding
+two pipelines: KAMM's bare Booking notification emails, and Airbnb's rich confirmation emails, which
+are used to *enrich* whatever reservation already exists for those exact dates (Booking is the
+primary source of occupancy) rather than book anything independently. Verified live against 12 real
+Airbnb confirmation emails on 2026-08-15. Still missing: an automation scheduler to trigger syncs on
+its own instead of a manual button, real user accounts (currently one shared password), and real
+visual design.
 
 **Migrations**: schema changes go through Alembic now (`migrations/`), not `create_all`. Run
 `alembic revision --autogenerate -m "..."` after changing a model, then `alembic upgrade head` (or
@@ -52,7 +58,42 @@ to `SharedInventoryGroup`) — exactly the failure mode this exists to prevent.
   when Booking/Airbnb just drop an event from the feed instead of marking it `STATUS:CANCELLED`.
   Removal-based cancellation is capped by a safety threshold (`max_unexplained_cancellations`,
   default 5) — if more reservations than that vanish from one sync, it's treated as a likely bad/
-  partial feed fetch and reported as a warning instead of mass-cancelling real reservations.
+  partial feed fetch and reported as a warning instead of mass-cancelling real reservations. An
+  Airbnb event conflicting with an already-active reservation from a *different* channel on the same
+  apartment (Booking, in practice) is reported as `confirmed_cross_channel`, not a warning — several
+  apartments have Booking and Airbnb synced together, so the same stay showing on both is expected,
+  not a real conflict. The reverse (Booking colliding with something else) still gets flagged, since
+  Booking is the primary source and a genuine double-booking there shouldn't be swallowed silently.
+- `src/gs_pms/gmail_client.py` — read-only Gmail access (`gmail.readonly` scope only — this
+  integration can never send/delete/label/modify anything), gated to two fixed, named search
+  queries (`KAMM_BOOKING_QUERY`, `AIRBNB_CONFIRMATION_QUERY`) confirmed against real emails — never
+  an open-ended inbox search. `fetch_messages` returns each message's subject, plain-text body, and
+  `internalDate` (Gmail's server-assigned receive time, not the spoofable `Date` header). First-run
+  OAuth consent is a human-in-the-browser step (`scripts/gmail_authorize.py`), never something this
+  code completes on its own.
+- `src/gs_pms/importers/airbnb_email.py` — parses Airbnb's "Reservation confirmed" email (confirmed
+  against real samples): confirmation code, guest name (read from the subject line, which reliably
+  has the full name — the body only gives a first name), check-in/check-out, total price, and host
+  commission. Dates are usually bare ("Sat, Aug 15") and need `received_at` for year inference (a
+  confirmation email is always sent before the stay), but for stays far enough out Airbnb includes an
+  explicit year ("Wed, Apr 28, 2027") — a real formatting variant caught by testing against 12 live
+  emails, not assumed upfront.
+- `src/gs_pms/guests.py` — `get_or_create_guest`, matching by exact name only. Deliberately no fuzzy
+  matching: a duplicate `Guest` row for the same person is cheap; silently merging two different
+  people because their names are similar is not.
+- `src/gs_pms/importers/airbnb_email_import.py` — the "Booking primary, Airbnb enriches" design
+  decision as code. Matches a parsed confirmation to an existing active reservation by **exact
+  check-in/check-out dates only** (never listing-title text, which is fragile) across any apartment
+  or channel. Exactly one match → enriches it (guest, price, commission, currency, a note with the
+  confirmation code) without ever touching its `channel`/`external_reservation_id` — enrichment, not
+  a channel switch. Zero or multiple matches → queued into the same `UnmatchedImportItem` review
+  queue KAMM already uses, since it's channel-agnostic. `resolve_unmatched_import_item` carries the
+  queued price/commission/currency/guest name through into the reservation it creates on resolve.
+- `src/gs_pms/api/routers/gmail_sync.py` — manual "sync now" endpoints for both Gmail pipelines
+  (`POST /gmail/sync-kamm-notifications`, `POST /gmail/sync-airbnb-confirmations`), mirroring the
+  existing channel-listings/shared-groups sync-now pattern. Wired into the **KAMM Review** page,
+  which now also shows and resolves Airbnb-sourced queue items (guest name, price, commission), not
+  just KAMM's.
 - `src/gs_pms/importers/booking_notification.py` — parses Booking.com's actual "new reservation"
   email, confirmed against a real sample: it carries **only** a reservation number and a hotel id
   (embedded in the extranet link) — no guest name, no check-out date, no room. There is no richer
@@ -105,13 +146,16 @@ to `SharedInventoryGroup`) — exactly the failure mode this exists to prevent.
   see [gs-pms-frontend](https://gs-pms-frontend.vercel.app) for the level of design this should
   eventually reach across every page.
 - `tests/` — pytest suite proving the rules above, including the full G2/G6 four-case matrix, the
-  iCal importer's idempotency/cancellation/safety-threshold behavior, the shared-feed importer's
-  never-touch-a-resolved-item and removal-reconciliation behavior, the KAMM pipeline against the
-  real notification email format, the API layer end-to-end (`test_api.py`, `test_shared_queue_api.py`,
-  `test_feeds_api.py` — feed fetch mocked so tests stay offline), the auth gate (`test_auth.py` —
-  wrong password rejected, protected routes 401 without a session, logout actually revokes access),
-  and the audit log (`test_audit.py`, `test_audit_api.py` — entries created on create/cancel/resolve,
-  ordering, append-only).
+  iCal importer's idempotency/cancellation/safety-threshold/cross-channel-confirmation behavior, the
+  shared-feed importer's never-touch-a-resolved-item and removal-reconciliation behavior, the KAMM
+  pipeline against the real notification email format, the Airbnb email parser and matching/
+  enrichment pipeline against a real confirmation email (`test_airbnb_email_parser.py`,
+  `test_airbnb_email_import.py` — including the real explicit-year date format), the API layer
+  end-to-end (`test_api.py`, `test_shared_queue_api.py`, `test_feeds_api.py`, `test_gmail_sync_api.py`
+  — feed/Gmail calls mocked so tests stay offline and never touch real inboxes), the auth gate
+  (`test_auth.py` — wrong password rejected, protected routes 401 without a session, logout actually
+  revokes access), and the audit log (`test_audit.py`, `test_audit_api.py` — entries created on
+  create/cancel/resolve, ordering, append-only).
 
 ## Why these rules
 
@@ -140,16 +184,14 @@ npm run dev
 
 ## Next steps
 
-- Actual Gmail connectivity (OAuth + fetching messages) to feed real emails into
-  `process_kamm_booking_notification` — needs you to grant Gmail API access; the parsing/queueing/
-  API/UI for resolving what it finds is already built and tested independently of that.
-- Two things the first real sync surfaced, waiting on you: a real G2/G6 shared event sitting in
-  `REVIEW` (needs a manual pick), and 5 Airbnb events across C22/G14/A87 skipped as conflicting with
-  an existing Booking reservation on the same apartment (likely the same real stay showing on both
-  channels — needs a human look, not a guess).
+- A real G2/G6 shared event sitting in `REVIEW` from the first sync, waiting on a manual pick.
 - A54's feed URLs weren't provided yet, if it should have one.
-- An automation scheduler to trigger `/sync` periodically instead of the manual button — everything
-  it would call is already built and tested.
+- An automation scheduler to trigger `/sync`, `/gmail/sync-kamm-notifications`, and
+  `/gmail/sync-airbnb-confirmations` periodically instead of manual buttons — everything they'd call
+  is already built and tested.
+- 12 real Airbnb-only bookings are currently sitting in the KAMM Review queue (none matched an
+  existing reservation by exact dates yet) — waiting on apartment assignment, or on the matching AMM
+  Booking reservation to sync in first.
 - Real user accounts/roles — currently one shared password for everyone, so the audit log's `actor`
   field is always empty. Real accounts would let it actually say who did what.
 - Real visual design on the pages that haven't had a full pass yet (Login, Audit Log, Shared Queue,

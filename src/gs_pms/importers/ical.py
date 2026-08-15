@@ -12,6 +12,18 @@ rather than emitting STATUS:CANCELLED, so this importer reconciles removals
 - but only up to a safety threshold, so a bad/partial feed fetch can never
 silently mass-cancel real reservations (prefer a visible, safe incomplete
 state over a wrong automated cancellation).
+
+Cross-channel conflicts are handled asymmetrically, on purpose: several
+apartments have their Booking and Airbnb calendars synced together, so the
+same physical stay shows up as a block on both. Booking is the primary
+source of occupancy (see airbnb_email_import.py for the full rationale), so
+when an AIRBNB event collides with an already-active reservation from a
+DIFFERENT channel on the same apartment, that's expected - the stay is
+already recorded, just confirmed a second time - and is reported as
+informational, not a warning needing manual review. The reverse (a Booking
+event colliding with something else) still gets flagged: Booking being
+primary means we don't want to silently swallow a genuine double-booking on
+its own feed.
 """
 
 from __future__ import annotations
@@ -30,7 +42,7 @@ from gs_pms.availability import (
     cancel_reservation,
     upsert_reservation_from_external,
 )
-from gs_pms.domain.enums import ReservationStatus, SyncAction
+from gs_pms.domain.enums import Channel, ReservationStatus, SyncAction
 from gs_pms.domain.models import ChannelListing, Reservation
 
 DEFAULT_MAX_UNEXPLAINED_CANCELLATIONS = 5
@@ -57,6 +69,7 @@ class IcalSyncResult:
     cancelled: int = 0
     unchanged: int = 0
     skipped: list[str] = dataclasses.field(default_factory=list)
+    confirmed_cross_channel: list[str] = dataclasses.field(default_factory=list)
     warnings: list[str] = dataclasses.field(default_factory=list)
 
     @property
@@ -154,11 +167,21 @@ def sync_ical_feed(
                 cancelled=event.cancelled,
                 notes=event.summary,
             )
-        except ReservationConflictError:
-            result.skipped.append(
-                f"Event {event.uid} ({event.check_in} -> {event.check_out}) conflicts with an "
-                "existing active reservation on this apartment - needs manual review."
-            )
+        except ReservationConflictError as exc:
+            if channel_listing.channel == Channel.AIRBNB and all(
+                conflict.channel != Channel.AIRBNB for conflict in exc.conflicts
+            ):
+                other_channel = exc.conflicts[0].channel.value
+                result.confirmed_cross_channel.append(
+                    f"Event {event.uid} ({event.check_in} -> {event.check_out}) matches an "
+                    f"existing active {other_channel} reservation on this apartment - "
+                    "confirmed by cross-channel sync, not booked separately."
+                )
+            else:
+                result.skipped.append(
+                    f"Event {event.uid} ({event.check_in} -> {event.check_out}) conflicts with an "
+                    "existing active reservation on this apartment - needs manual review."
+                )
             continue
 
         if action == SyncAction.CREATED:

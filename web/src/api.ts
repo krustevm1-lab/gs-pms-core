@@ -6,6 +6,7 @@ import type {
   ChannelListingUpdateInput,
   DashboardSummary,
   FeedSyncResult,
+  GmailSyncResult,
   Reservation,
   ReservationCreateInput,
   SharedInventoryGroup,
@@ -86,12 +87,25 @@ export function getUnmatchedKammItems(): Promise<UnmatchedImportItem[]> {
 
 export function resolveUnmatchedKammItem(
   id: string,
-  input: { apartment_id: string; check_in?: string | null; check_out?: string | null },
+  input: {
+    apartment_id: string;
+    check_in?: string | null;
+    check_out?: string | null;
+    guest_name?: string | null;
+  },
 ): Promise<UnmatchedImportItem> {
   return request(`/kamm/unmatched/${id}/resolve`, {
     method: "POST",
     body: JSON.stringify(input),
   });
+}
+
+export function syncGmailKammNotifications(): Promise<GmailSyncResult> {
+  return request("/gmail/sync-kamm-notifications", { method: "POST" });
+}
+
+export function syncGmailAirbnbConfirmations(): Promise<GmailSyncResult> {
+  return request("/gmail/sync-airbnb-confirmations", { method: "POST" });
 }
 
 export function getDashboardSummary(): Promise<DashboardSummary> {

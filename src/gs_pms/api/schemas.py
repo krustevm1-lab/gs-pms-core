@@ -79,6 +79,9 @@ class UnmatchedImportItemOut(BaseModel):
     guest_name: str | None
     room_type_label: str | None
     extranet_url: str | None
+    price: decimal.Decimal | None
+    commission: decimal.Decimal | None
+    currency: str | None
     reason: str | None
     status: ImportItemStatus
     created_at: datetime.datetime
@@ -88,6 +91,15 @@ class ResolveUnmatchedImportIn(BaseModel):
     apartment_id: str
     check_in: datetime.date | None = None
     check_out: datetime.date | None = None
+    guest_name: str | None = None
+
+
+class GmailSyncOut(BaseModel):
+    messages_seen: int
+    queued_for_review: int
+    enriched: int = 0
+    skipped: int
+    reasons: list[str]
 
 
 class AuditLogEntryOut(BaseModel):

@@ -16,6 +16,8 @@ Three things enforce "only used for the right reasons, nothing edited":
 
 from __future__ import annotations
 
+import datetime
+from dataclasses import dataclass
 from pathlib import Path
 
 from google.auth.transport.requests import Request
@@ -79,19 +81,44 @@ def _extract_plain_text(payload: dict) -> str:
     return ""
 
 
-def fetch_message_texts(service, query: str, *, max_results: int = 20) -> list[str]:
-    """Runs one of the fixed queries above and returns plain-text bodies.
+def _header(payload: dict, name: str) -> str | None:
+    for header in payload.get("headers", []) or []:
+        if header.get("name", "").lower() == name.lower():
+            return header.get("value")
+    return None
+
+
+@dataclass(frozen=True)
+class GmailMessage:
+    subject: str
+    body: str
+    received_at: datetime.datetime
+
+
+def fetch_messages(service, query: str, *, max_results: int = 20) -> list[GmailMessage]:
+    """Runs one of the fixed queries above and returns subject/body/received_at.
 
     Read-only: messages.list + messages.get only, never modify/trash/send.
+    received_at comes from Gmail's internalDate (ms since epoch, UTC) rather
+    than parsing the Date header, since internalDate is server-assigned and
+    not spoofable by the sender.
     """
     response = service.users().messages().list(userId="me", q=query, maxResults=max_results).execute()
     message_ids = [m["id"] for m in response.get("messages", [])]
 
-    texts = []
+    messages = []
     for message_id in message_ids:
         full = service.users().messages().get(userId="me", id=message_id, format="full").execute()
-        text = _extract_plain_text(full.get("payload", {}))
-        if text:
-            texts.append(text)
+        payload = full.get("payload", {})
+        body = _extract_plain_text(payload)
+        if not body:
+            continue
 
-    return texts
+        subject = _header(payload, "Subject") or ""
+        received_at = datetime.datetime.fromtimestamp(
+            int(full["internalDate"]) / 1000, tz=datetime.timezone.utc
+        )
+
+        messages.append(GmailMessage(subject=subject, body=body, received_at=received_at))
+
+    return messages

@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session
 from gs_pms.availability import upsert_reservation_from_external
 from gs_pms.domain.enums import Channel, ImportItemStatus
 from gs_pms.domain.models import Reservation, UnmatchedImportItem
+from gs_pms.guests import get_or_create_guest
 from gs_pms.importers.booking_notification import (
     BookingNotification,
     parse_booking_notification_email,
@@ -134,6 +135,9 @@ def resolve_unmatched_import_item(
             "provide them, so they must be supplied explicitly."
         )
 
+    resolved_guest_name = guest_name or item.guest_name
+    guest_id = get_or_create_guest(session, resolved_guest_name).id if resolved_guest_name else None
+
     reservation, _action = upsert_reservation_from_external(
         session,
         channel=item.channel,
@@ -142,6 +146,10 @@ def resolve_unmatched_import_item(
         check_in=resolved_check_in,
         check_out=resolved_check_out,
         notes=item.room_type_label,
+        guest_id=guest_id,
+        price=item.price,
+        commission=item.commission,
+        currency=item.currency,
     )
 
     item.status = ImportItemStatus.RESOLVED

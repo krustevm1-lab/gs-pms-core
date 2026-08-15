@@ -196,3 +196,54 @@ def test_sync_reports_conflict_instead_of_double_booking(seeded_session):
         select(Reservation).where(Reservation.external_reservation_id == "evt-1")
     ).scalars().all()
     assert len(all_evt1) == 0
+
+
+def test_airbnb_conflict_with_booking_reservation_is_confirmed_not_flagged(seeded_session):
+    from gs_pms.availability import create_reservation
+
+    # Booking is primary and already has this stay recorded (e.g. via its own iCal sync).
+    create_reservation(
+        seeded_session,
+        apartment_id=_apartment(seeded_session, "C22").id,
+        channel=Channel.BOOKING,
+        check_in=datetime.date(2026, 9, 10),
+        check_out=datetime.date(2026, 9, 15),
+    )
+
+    # The host's synced Airbnb calendar mirrors the same block.
+    airbnb_listing = _listing_for(seeded_session, "C22", channel=Channel.AIRBNB)
+    ics = _ics(_event("airbnb-evt-1", "20260910", "20260915"))
+
+    result = sync_ical_feed(seeded_session, airbnb_listing, ics)
+
+    assert result.created == 0
+    assert result.skipped == []
+    assert len(result.confirmed_cross_channel) == 1
+    assert not result.warnings
+
+    all_airbnb = seeded_session.execute(
+        select(Reservation).where(Reservation.external_reservation_id == "airbnb-evt-1")
+    ).scalars().all()
+    assert len(all_airbnb) == 0
+
+
+def test_booking_conflict_with_other_channel_is_still_flagged(seeded_session):
+    from gs_pms.availability import create_reservation
+
+    # A Booking event colliding with something else is a real conflict worth a manual look -
+    # Booking being primary means this asymmetry only forgives Airbnb, not the reverse.
+    create_reservation(
+        seeded_session,
+        apartment_id=_apartment(seeded_session, "C22").id,
+        channel=Channel.DIRECT,
+        check_in=datetime.date(2026, 9, 10),
+        check_out=datetime.date(2026, 9, 15),
+    )
+
+    booking_listing = _listing_for(seeded_session, "C22", channel=Channel.BOOKING)
+    ics = _ics(_event("booking-evt-1", "20260910", "20260915"))
+
+    result = sync_ical_feed(seeded_session, booking_listing, ics)
+
+    assert len(result.skipped) == 1
+    assert result.confirmed_cross_channel == []

@@ -9,3 +9,5 @@ venv/
 .env.local
 dist/
 build/
+client_secret*.json
+gmail_token.json

@@ -4,6 +4,12 @@ import type { Apartment, Reservation } from "../types";
 
 const WEEKDAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
+// Fixed display order within each org block, matching the legacy sheet's
+// column order - not alphabetical (the API returns apartments sorted by
+// code, which doesn't match how these are laid out on paper/in Sheets).
+const AMM_ORDER = ["7065", "C22", "C26", "G2", "G6", "G14", "A2", "A5", "A54", "A61", "A87"];
+const KAMM_ORDER = ["76", "77", "78", "92", "28", "29"];
+
 function pad(n: number) {
   return String(n).padStart(2, "0");
 }
@@ -73,14 +79,19 @@ export default function Calendar() {
 
   // Grouped by organization - AMM block, then KAMM block, matching the
   // legacy sheet's layout ("АММ 95 ЕООД" / "КАММ 2000 ЕООД" as separate
-  // header blocks) rather than one flat undifferentiated column list.
-  const ammApartments = useMemo(
-    () => visibleApartments.filter((a) => a.organization.name.startsWith("AMM")),
+  // header blocks) - and within each block, the sheet's own column order
+  // rather than the API's alphabetical-by-code order.
+  const apartmentsByCode = useMemo(
+    () => new Map(visibleApartments.map((a) => [a.code, a])),
     [visibleApartments],
   );
+  const ammApartments = useMemo(
+    () => AMM_ORDER.map((code) => apartmentsByCode.get(code)).filter((a): a is Apartment => !!a),
+    [apartmentsByCode],
+  );
   const kammApartments = useMemo(
-    () => visibleApartments.filter((a) => a.organization.name.startsWith("KAMM")),
-    [visibleApartments],
+    () => KAMM_ORDER.map((code) => apartmentsByCode.get(code)).filter((a): a is Apartment => !!a),
+    [apartmentsByCode],
   );
   const orderedApartments = useMemo(
     () => [...ammApartments, ...kammApartments],

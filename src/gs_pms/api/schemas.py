@@ -127,6 +127,55 @@ class SharedResolveOut(BaseModel):
     decision: SharedDecision
 
 
+class ChannelListingOut(BaseModel):
+    id: str
+    apartment_id: str
+    apartment_code: str
+    channel: Channel
+    external_listing_id: str | None
+    feed_url: str | None
+    active: bool
+
+
+class ChannelListingCreateIn(BaseModel):
+    apartment_id: str
+    channel: Channel
+    external_listing_id: str | None = None
+    feed_url: str | None = None
+    active: bool = True
+
+
+class ChannelListingUpdateIn(BaseModel):
+    external_listing_id: str | None = None
+    feed_url: str | None = None
+    active: bool | None = None
+
+
+class SharedInventoryGroupOut(BaseModel):
+    id: str
+    code: str
+    channel: Channel
+    feed_url: str | None
+    active: bool
+    apartment_codes: list[str]
+
+
+class SharedInventoryGroupUpdateIn(BaseModel):
+    feed_url: str | None = None
+    active: bool | None = None
+
+
+class FeedSyncOut(BaseModel):
+    events_seen: int
+    created: int
+    updated: int
+    cancelled: int
+    unchanged: int
+    removed_from_queue: int = 0
+    skipped: list[str]
+    warnings: list[str]
+
+
 class DashboardSummaryOut(BaseModel):
     today: datetime.date
     arrivals_today: list[ReservationOut]

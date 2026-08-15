@@ -4,6 +4,7 @@ import { getSession, logout } from "./api";
 import Apartments from "./pages/Apartments";
 import AuditLog from "./pages/AuditLog";
 import Calendar from "./pages/Calendar";
+import CalendarFeeds from "./pages/CalendarFeeds";
 import Dashboard from "./pages/Dashboard";
 import KammReview from "./pages/KammReview";
 import Login from "./pages/Login";
@@ -44,6 +45,7 @@ export default function App() {
         <NavLink to="/apartments">Apartments</NavLink>
         <NavLink to="/kamm-review">KAMM Review</NavLink>
         <NavLink to="/shared-queue">Shared Queue</NavLink>
+        <NavLink to="/feeds">Feeds</NavLink>
         <NavLink to="/audit-log">Audit Log</NavLink>
         <button className="logout-button" onClick={handleLogout}>
           Sign out
@@ -58,6 +60,7 @@ export default function App() {
           <Route path="/apartments" element={<Apartments />} />
           <Route path="/kamm-review" element={<KammReview />} />
           <Route path="/shared-queue" element={<SharedQueue />} />
+          <Route path="/feeds" element={<CalendarFeeds />} />
           <Route path="/audit-log" element={<AuditLog />} />
         </Routes>
       </main>

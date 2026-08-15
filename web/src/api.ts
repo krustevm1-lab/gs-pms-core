@@ -1,9 +1,14 @@
 import type {
   Apartment,
   AuditLogEntry,
+  ChannelListing,
+  ChannelListingCreateInput,
+  ChannelListingUpdateInput,
   DashboardSummary,
+  FeedSyncResult,
   Reservation,
   ReservationCreateInput,
+  SharedInventoryGroup,
   SharedQueueItem,
   SharedResolveResult,
   UnmatchedImportItem,
@@ -109,6 +114,40 @@ export function resolveSharedQueueItem(
     method: "POST",
     body: JSON.stringify(input),
   });
+}
+
+export function getChannelListings(): Promise<ChannelListing[]> {
+  return request("/channel-listings");
+}
+
+export function createChannelListing(input: ChannelListingCreateInput): Promise<ChannelListing> {
+  return request("/channel-listings", { method: "POST", body: JSON.stringify(input) });
+}
+
+export function updateChannelListing(
+  id: string,
+  input: ChannelListingUpdateInput,
+): Promise<ChannelListing> {
+  return request(`/channel-listings/${id}`, { method: "PATCH", body: JSON.stringify(input) });
+}
+
+export function syncChannelListing(id: string): Promise<FeedSyncResult> {
+  return request(`/channel-listings/${id}/sync`, { method: "POST" });
+}
+
+export function getSharedGroups(): Promise<SharedInventoryGroup[]> {
+  return request("/shared-groups");
+}
+
+export function updateSharedGroup(
+  id: string,
+  input: { feed_url?: string | null; active?: boolean | null },
+): Promise<SharedInventoryGroup> {
+  return request(`/shared-groups/${id}`, { method: "PATCH", body: JSON.stringify(input) });
+}
+
+export function syncSharedGroup(id: string): Promise<FeedSyncResult> {
+  return request(`/shared-groups/${id}/sync`, { method: "POST" });
 }
 
 export { ApiError };

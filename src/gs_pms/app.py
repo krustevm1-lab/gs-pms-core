@@ -13,9 +13,11 @@ from gs_pms.api.routers import (  # noqa: E402
     apartments,
     audit,
     auth,
+    channel_listings,
     dashboard,
     kamm_review,
     reservations,
+    shared_groups,
     shared_queue,
 )
 
@@ -45,6 +47,8 @@ app.include_router(kamm_review.router, dependencies=_protected)
 app.include_router(dashboard.router, dependencies=_protected)
 app.include_router(audit.router, dependencies=_protected)
 app.include_router(shared_queue.router, dependencies=_protected)
+app.include_router(channel_listings.router, dependencies=_protected)
+app.include_router(shared_groups.router, dependencies=_protected)
 
 
 @app.get("/health")

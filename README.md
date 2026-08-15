@@ -9,11 +9,17 @@ production data.
 ## Status
 
 Domain model, database, deterministic reservation engine, iCal + KAMM + shared-inventory (G2/G6)
-importers, a dashboard service, an audit log, an authenticated FastAPI layer, and a React UI (login,
-Dashboard, Calendar, Reservations, Apartments, KAMM Review, Shared Queue, Audit Log) are built and
-tested end-to-end — verified live in a browser, not just unit tests. Still missing: Gmail
-connectivity, an automation scheduler to actually trigger the iCal syncs periodically, real user
-accounts (currently one shared password), and real visual design.
+importers, feed configuration/manual-sync, a dashboard service, an audit log, an authenticated
+FastAPI layer, and a React UI (login, Dashboard, Calendar, Reservations, Apartments, KAMM Review,
+Shared Queue, Calendar Feeds, Audit Log) are built and tested end-to-end — verified live in a
+browser, not just unit tests. Still missing: Gmail connectivity, an automation scheduler to trigger
+syncs on its own instead of a manual button, real user accounts (currently one shared password),
+and real visual design.
+
+**No migrations tool (no Alembic).** Schema changes only apply to a fresh database — an existing
+dev `gs_pms.db` with an older schema will throw `OperationalError: no such column` until you delete
+it and let it recreate. Hit this for real once already (adding columns to `SharedInventoryGroup`)
+so this needs a real answer before there's production data worth preserving across schema changes.
 
 ## What's here
 
@@ -73,28 +79,36 @@ accounts (currently one shared password), and real visual design.
 - `src/gs_pms/api/auth.py` — single shared-password session auth (HMAC-signed cookie), mirroring
   `gs-pms-frontend`'s existing scheme for consistency across both projects. Not a real user/role
   system yet, but every route except `/health` and `/auth/*` requires a valid session.
+- `src/gs_pms/api/routers/channel_listings.py`, `shared_groups.py` — CRUD for feed configuration
+  (`ChannelListing.feed_url`/`active` per apartment, and the same on `SharedInventoryGroup`) plus a
+  `/sync` action per listing/group that fetches the feed right now and runs it through the existing
+  importer. This is the actual prerequisite for any of the above having real data to work with —
+  previously the only way to set a feed URL or trigger a sync was a throwaway Python script.
 - `src/gs_pms/api/` — FastAPI layer over the domain services: `/apartments`, `/reservations`
   (list/create/cancel, 409 on conflict, `from_date`/`to_date` range filtering for the calendar view),
   `/kamm/unmatched` (list/resolve), `/shared-queue` (list with a live-recomputed decision/apartment
-  options, resolve), `/dashboard/summary`, `/audit`, `/auth/login`, `/auth/logout`, `/auth/session`.
-  Seeds the portfolio on first run if the database is empty. CORS is scoped to the local Vite dev
-  server with credentials enabled.
+  options, resolve), `/channel-listings`, `/shared-groups` (both with `/sync`), `/dashboard/summary`,
+  `/audit`, `/auth/login`, `/auth/logout`, `/auth/session`. Seeds the portfolio on first run if the
+  database is empty. CORS is scoped to the local Vite dev server with credentials enabled.
 - `web/` — a React + Vite + TypeScript UI, gated behind a login screen: **Dashboard** (today's
   arrivals/departures/in-house, upcoming arrivals, KAMM review count), **Calendar** (month grid,
   apartments as columns/dates as rows like a real property calendar, click a block for reservation
   details), **Reservations** (create/list/cancel, with the conflict error surfaced from the API),
   **Apartments** (grouped by organization), **KAMM Review** and **Shared Queue** (the operator
   workflows for `UnmatchedImportItem`s and `SharedQueueItem`s — pick an apartment, explicitly assign),
-  and **Audit Log** (every recorded manual action, newest first). Functional, not yet fully polished
-  visually — see [gs-pms-frontend](https://gs-pms-frontend.vercel.app) for the level of design this
-  should eventually reach across every page.
+  **Calendar Feeds** (add/edit feed URLs, activate/deactivate, "Sync now" with the result shown
+  inline — including real fetch failures, verified live against an unreachable URL), and **Audit
+  Log** (every recorded manual action, newest first). Functional, not yet fully polished visually —
+  see [gs-pms-frontend](https://gs-pms-frontend.vercel.app) for the level of design this should
+  eventually reach across every page.
 - `tests/` — pytest suite proving the rules above, including the full G2/G6 four-case matrix, the
   iCal importer's idempotency/cancellation/safety-threshold behavior, the shared-feed importer's
   never-touch-a-resolved-item and removal-reconciliation behavior, the KAMM pipeline against the
-  real notification email format, the API layer end-to-end (`test_api.py`, `test_shared_queue_api.py`),
-  the auth gate (`test_auth.py` — wrong password rejected, protected routes 401 without a session,
-  logout actually revokes access), and the audit log (`test_audit.py`, `test_audit_api.py` — entries
-  created on create/cancel/resolve, ordering, append-only).
+  real notification email format, the API layer end-to-end (`test_api.py`, `test_shared_queue_api.py`,
+  `test_feeds_api.py` — feed fetch mocked so tests stay offline), the auth gate (`test_auth.py` —
+  wrong password rejected, protected routes 401 without a session, logout actually revokes access),
+  and the audit log (`test_audit.py`, `test_audit_api.py` — entries created on create/cancel/resolve,
+  ordering, append-only).
 
 ## Why these rules
 
@@ -126,10 +140,13 @@ npm run dev
 - Actual Gmail connectivity (OAuth + fetching messages) to feed real emails into
   `process_kamm_booking_notification` — needs you to grant Gmail API access; the parsing/queueing/
   API/UI for resolving what it finds is already built and tested independently of that.
-- An automation scheduler to actually call `sync_ical_feed`/`sync_shared_ical_feed` periodically -
-  right now both are only reachable via a script or the test suite, not a live trigger. Neither
-  importer is wired to a real feed URL yet either (no live Airbnb G2/G6 listing exists, and AMM/
-  KAMM `ChannelListing.feed_url`s aren't populated from real Booking/Airbnb data).
+- Real feed URLs — the Calendar Feeds page can configure and sync them now, but you still need to
+  paste in the actual Booking/Airbnb iCal URLs for AMM apartments and the G2/G6 shared listing (once
+  it exists) from their respective extranets.
+- An automation scheduler to trigger `/sync` periodically instead of the manual button — everything
+  it would call is already built and tested.
+- A real migrations tool (Alembic) — see the schema-drift note above.
 - Real user accounts/roles — currently one shared password for everyone, so the audit log's `actor`
   field is always empty. Real accounts would let it actually say who did what.
-- Real visual design on the pages that haven't had a full pass yet (Login, Audit Log, Shared Queue).
+- Real visual design on the pages that haven't had a full pass yet (Login, Audit Log, Shared Queue,
+  Calendar Feeds).

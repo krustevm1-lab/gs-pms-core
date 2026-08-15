@@ -151,6 +151,8 @@ class SharedInventoryGroup(Base):
     id: Mapped[str] = mapped_column(String, primary_key=True, default=_uuid)
     code: Mapped[str] = mapped_column(String, unique=True)
     channel: Mapped[Channel] = mapped_column(Enum(Channel))
+    feed_url: Mapped[str | None] = mapped_column(String, nullable=True)
+    active: Mapped[bool] = mapped_column(default=True)
 
     apartments: Mapped[list[Apartment]] = relationship(secondary=shared_inventory_apartments)
 

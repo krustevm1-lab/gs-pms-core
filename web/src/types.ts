@@ -115,3 +115,47 @@ export type SharedResolveResult = {
   apartment_code: string;
   decision: SharedDecision;
 };
+
+export type ChannelListing = {
+  id: string;
+  apartment_id: string;
+  apartment_code: string;
+  channel: Channel;
+  external_listing_id: string | null;
+  feed_url: string | null;
+  active: boolean;
+};
+
+export type ChannelListingCreateInput = {
+  apartment_id: string;
+  channel: Channel;
+  external_listing_id?: string | null;
+  feed_url?: string | null;
+  active?: boolean;
+};
+
+export type ChannelListingUpdateInput = {
+  external_listing_id?: string | null;
+  feed_url?: string | null;
+  active?: boolean;
+};
+
+export type SharedInventoryGroup = {
+  id: string;
+  code: string;
+  channel: Channel;
+  feed_url: string | null;
+  active: boolean;
+  apartment_codes: string[];
+};
+
+export type FeedSyncResult = {
+  events_seen: number;
+  created: number;
+  updated: number;
+  cancelled: number;
+  unchanged: number;
+  removed_from_queue: number;
+  skipped: string[];
+  warnings: string[];
+};

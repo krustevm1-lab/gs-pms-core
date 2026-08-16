@@ -29,6 +29,8 @@ from gs_pms.domain.enums import (
     OwnershipModel,
     ReservationStatus,
     SharedDecision,
+    SyncJobType,
+    SyncRunStatus,
     UserRole,
 )
 
@@ -278,6 +280,31 @@ class AuditLogEntry(Base):
     actor: Mapped[str | None] = mapped_column(String, nullable=True)
 
     created_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+
+class SyncRun(Base):
+    """One record per individual sync attempt (one channel listing, one
+    shared group, or one Gmail query) - not one row per scheduler tick.
+    A single tick that syncs 10 listings produces 10 rows, so a broken feed
+    on one apartment is traceable on its own instead of being buried inside
+    an aggregate "batch" result. Written by both the scheduler and the
+    manual "sync now" buttons, so history is consistent regardless of who
+    triggered it.
+    """
+
+    __tablename__ = "sync_runs"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=_uuid)
+
+    job_type: Mapped[SyncJobType] = mapped_column(Enum(SyncJobType))
+    target_label: Mapped[str | None] = mapped_column(String, nullable=True)
+
+    status: Mapped[SyncRunStatus] = mapped_column(Enum(SyncRunStatus))
+    summary: Mapped[str] = mapped_column(String)
+    error_message: Mapped[str | None] = mapped_column(String, nullable=True)
+
+    started_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True))
 
 
 class User(Base):

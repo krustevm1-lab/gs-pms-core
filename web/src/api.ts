@@ -13,6 +13,7 @@ import type {
   SharedInventoryGroup,
   SharedQueueItem,
   SharedResolveResult,
+  SyncRun,
   UnmatchedImportItem,
 } from "./types";
 
@@ -126,6 +127,10 @@ export function getAuditLog(): Promise<AuditLogEntry[]> {
 
 export function getSharedQueue(): Promise<SharedQueueItem[]> {
   return request("/shared-queue");
+}
+
+export function getSyncRuns(): Promise<SyncRun[]> {
+  return request("/sync-runs");
 }
 
 export function resolveSharedQueueItem(

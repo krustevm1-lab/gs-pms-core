@@ -20,13 +20,17 @@ from gs_pms.api.routers import (  # noqa: E402
     reservations,
     shared_groups,
     shared_queue,
+    sync_runs,
 )
+from gs_pms.scheduler import shutdown_scheduler, start_scheduler  # noqa: E402
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_and_seed_if_empty()
+    start_scheduler()
     yield
+    shutdown_scheduler()
 
 
 app = FastAPI(title="GS Apartments PMS", lifespan=lifespan)
@@ -51,6 +55,7 @@ app.include_router(shared_queue.router, dependencies=_protected)
 app.include_router(channel_listings.router, dependencies=_protected)
 app.include_router(shared_groups.router, dependencies=_protected)
 app.include_router(gmail_sync.router, dependencies=_protected)
+app.include_router(sync_runs.router, dependencies=_protected)
 
 
 @app.get("/health")

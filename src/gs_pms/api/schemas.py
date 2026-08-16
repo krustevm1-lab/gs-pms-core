@@ -10,6 +10,8 @@ from gs_pms.domain.enums import (
     OwnershipModel,
     ReservationStatus,
     SharedDecision,
+    SyncJobType,
+    SyncRunStatus,
 )
 
 
@@ -120,6 +122,19 @@ class AuditLogEntryOut(BaseModel):
     after_state: str | None
     actor: str | None
     created_at: datetime.datetime
+
+
+class SyncRunOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    job_type: SyncJobType
+    target_label: str | None
+    status: SyncRunStatus
+    summary: str
+    error_message: str | None
+    started_at: datetime.datetime
+    finished_at: datetime.datetime
 
 
 class SharedApartmentOptionOut(BaseModel):

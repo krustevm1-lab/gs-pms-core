@@ -183,6 +183,25 @@ export type SharedInventoryGroup = {
   apartment_codes: string[];
 };
 
+export type SyncJobType =
+  | "CHANNEL_LISTING_ICAL"
+  | "SHARED_GROUP_ICAL"
+  | "KAMM_GMAIL"
+  | "AIRBNB_GMAIL";
+
+export type SyncRunStatus = "SUCCESS" | "FAILED";
+
+export type SyncRun = {
+  id: string;
+  job_type: SyncJobType;
+  target_label: string | null;
+  status: SyncRunStatus;
+  summary: string;
+  error_message: string | null;
+  started_at: string;
+  finished_at: string;
+};
+
 export type FeedSyncResult = {
   events_seen: number;
   created: number;

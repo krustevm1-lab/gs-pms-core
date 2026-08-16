@@ -8,6 +8,7 @@ import {
   Layers,
   LogOut,
   Moon,
+  RefreshCw,
   Rss,
   Sun,
 } from "lucide-react";
@@ -26,6 +27,7 @@ import KammReview from "./pages/KammReview";
 import Login from "./pages/Login";
 import Reservations from "./pages/Reservations";
 import SharedQueue from "./pages/SharedQueue";
+import SyncRuns from "./pages/SyncRuns";
 import { useTheme } from "./theme";
 import type { User } from "./types";
 
@@ -105,6 +107,10 @@ export default function App() {
             <Rss size={16} />
             Feeds
           </NavLink>
+          <NavLink to="/sync-runs" className={navLinkClass}>
+            <RefreshCw size={16} />
+            Sync Runs
+          </NavLink>
           <NavLink to="/audit-log" className={navLinkClass}>
             <History size={16} />
             Audit Log
@@ -140,6 +146,7 @@ export default function App() {
           <Route path="/kamm-review" element={<KammReview />} />
           <Route path="/shared-queue" element={<SharedQueue />} />
           <Route path="/feeds" element={<CalendarFeeds />} />
+          <Route path="/sync-runs" element={<SyncRuns />} />
           <Route path="/audit-log" element={<AuditLog />} />
         </Routes>
       </main>

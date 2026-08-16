@@ -46,3 +46,15 @@ class AuditAction(str, enum.Enum):
 class UserRole(str, enum.Enum):
     MANAGER = "MANAGER"
     ADMIN = "ADMIN"
+
+
+class SyncJobType(str, enum.Enum):
+    CHANNEL_LISTING_ICAL = "CHANNEL_LISTING_ICAL"
+    SHARED_GROUP_ICAL = "SHARED_GROUP_ICAL"
+    KAMM_GMAIL = "KAMM_GMAIL"
+    AIRBNB_GMAIL = "AIRBNB_GMAIL"
+
+
+class SyncRunStatus(str, enum.Enum):
+    SUCCESS = "SUCCESS"
+    FAILED = "FAILED"

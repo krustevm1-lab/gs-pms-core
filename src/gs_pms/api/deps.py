@@ -22,6 +22,12 @@ def get_session() -> Generator[Session, None, None]:
         yield session
 
 
+def new_session() -> Session:
+    """For callers outside the request lifecycle (the scheduler) that can't
+    use the get_session Depends generator."""
+    return _session_factory()
+
+
 def get_current_user(request: Request, session: Session = Depends(get_session)) -> User:
     """Resolves the acting User - used by endpoints that record audit events,
     where require_auth's DB-free token check isn't enough (we need the

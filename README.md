@@ -22,8 +22,16 @@ are used to *enrich* whatever reservation already exists for those exact dates (
 primary source of occupancy) rather than book anything independently. Verified live against 12 real
 Airbnb confirmation emails on 2026-08-15. **Real per-account auth** is also in (Manager/Admin, each
 with their own bcrypt-hashed password, audit log now records who actually did what). Visual design
-has had a full pass (sidebar layout, dark mode, icons, real brand assets). Still missing: an
-automation scheduler to trigger syncs on its own instead of a manual button.
+has had a full pass (sidebar layout, dark mode, icons, real brand assets, a mascot on the loading
+screen/empty states/login/Gmail-sync banners).
+
+**An in-process automation scheduler is now running** (`scheduler.py`, APScheduler,
+`SYNC_INTERVAL_MINUTES = 15`, wired into the FastAPI lifespan): every active channel listing, every
+active shared group, and both Gmail queries sync on their own, on the same functions the manual
+"sync now" buttons already call — not a parallel code path. Every individual attempt (one apartment,
+one group, one Gmail query) writes its own `SyncRun` row, so one broken feed shows up on its own
+instead of being buried in a batch result; see it on the new **Sync Runs** page. Verified live against
+the real portfolio on 2026-08-16 — 17/17 succeeded on first run.
 
 **Migrations**: schema changes go through Alembic now (`migrations/`), not `create_all`. Run
 `alembic revision --autogenerate -m "..."` after changing a model, then `alembic upgrade head` (or
@@ -34,7 +42,11 @@ to `SharedInventoryGroup`) — exactly the failure mode this exists to prevent.
 ## What's here
 
 - `src/gs_pms/domain/` — SQLAlchemy models: `Organization`, `Apartment`, `ChannelListing`, `Guest`,
-  `Reservation`, `SharedInventoryGroup`, `SharedQueueItem`.
+  `Reservation`, `SharedInventoryGroup`, `SharedQueueItem`, `User`, `AuditLogEntry`, `SyncRun`.
+- `src/gs_pms/scheduler.py` — the automation scheduler: `run_all_syncs()` loops over active channel
+  listings/shared groups and both Gmail queries, isolating each attempt in its own try/except so a
+  broken feed can't take the rest of the batch down or kill the scheduler thread silently, and logs
+  one `SyncRun` per attempt via `api/routers/sync_runs.py`.
 - `src/gs_pms/availability.py` — the deterministic availability/conflict engine. Reservation
   intervals are half-open `[check_in, check_out)`: the check-out date is never an occupied night.
   Also handles idempotent external sync (`upsert_reservation_from_external`) so repeat iCal/Gmail
@@ -151,10 +163,12 @@ to `SharedInventoryGroup`) — exactly the failure mode this exists to prevent.
   workflows for `UnmatchedImportItem`s and `SharedQueueItem`s — pick an apartment, explicitly assign),
   **Calendar Feeds** (channel listings grouped by apartment, click to expand; add/edit feed URLs,
   activate/deactivate, "Sync now" with the result shown inline — including real fetch failures,
-  verified live against an unreachable URL), and **Audit Log** (every recorded manual action, newest
-  first, with who did it). Has had a full visual design pass: sidebar layout, light/dark theme with
-  its own validated palette per mode, Inter/Space Grotesk type, lucide icons throughout, toasts and
-  skeleton loaders, and real brand assets (logo, login backdrop).
+  verified live against an unreachable URL), **Sync Runs** (one row per automated/manual sync attempt,
+  newest first, failures with their error message inline), and **Audit Log** (every recorded manual
+  action, newest first, with who did it). Has had a full visual design pass: sidebar layout, light/dark
+  theme with its own validated palette per mode, Inter/Space Grotesk type, lucide icons throughout,
+  toasts and skeleton loaders, real brand assets (logo, login backdrop), and a pixel-art mascot
+  (floating loading screen, empty states, Gmail-sync banners, a welcome speech bubble on login).
 - `tests/` — pytest suite proving the rules above, including the full G2/G6 four-case matrix, the
   iCal importer's idempotency/cancellation/safety-threshold/cross-channel-confirmation behavior, the
   shared-feed importer's never-touch-a-resolved-item and removal-reconciliation behavior, the KAMM
@@ -167,7 +181,10 @@ to `SharedInventoryGroup`) — exactly the failure mode this exists to prevent.
   protected routes 401 without a session, logout actually revokes access), and the audit log
   (`test_audit.py`, `test_audit_api.py` — entries created and correctly attributed to the logged-in
   account on
-  create/cancel/resolve, ordering, append-only).
+  create/cancel/resolve, ordering, append-only), and the scheduler (`test_scheduler.py` — one
+  `SyncRun` logged per attempt with the right status/summary, a failing listing/group doesn't block
+  the others in the same batch or the Gmail syncs that run after it, inactive/URL-less listings are
+  skipped, Gmail-unauthorized is caught and logged rather than raised).
 
 ## Why these rules
 
@@ -197,12 +214,10 @@ npm run dev
 ## Next steps
 
 - A real G2/G6 shared event sitting in `REVIEW` from the first sync, waiting on a manual pick.
-- A54's feed URLs weren't provided yet, if it should have one.
-- An automation scheduler to trigger `/sync`, `/gmail/sync-kamm-notifications`, and
-  `/gmail/sync-airbnb-confirmations` periodically instead of manual buttons — everything they'd call
-  is already built and tested.
-- 12 real Airbnb-only bookings are currently sitting in the KAMM Review queue (none matched an
-  existing reservation by exact dates yet) — waiting on apartment assignment, or on the matching AMM
-  Booking reservation to sync in first.
+- A54 has no Booking/Airbnb feed configured by design — it currently operates on direct reservations
+  only, not a data gap to fix.
+- The KAMM Review queue has real items waiting on operator resolution (28 as of 2026-08-16 — the
+  scheduler's first run against the real inbox surfaced 19 KAMM Booking + 4 Airbnb items in a single
+  pass, on top of what was already there).
 - Only two accounts exist (Manager, Admin); no broader roles/permissions system yet — both currently
   have identical access, `role` on `User` is identity-only for now.

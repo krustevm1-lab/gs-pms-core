@@ -98,6 +98,29 @@ def test_pending_kamm_review_count(seeded_session):
     assert summary.pending_kamm_review_count == 1
 
 
+def test_channel_mix_counts_active_reservations_per_channel(seeded_session):
+    a5 = _apartment(seeded_session, "A5")
+    c22 = _apartment(seeded_session, "C22")
+    c26 = _apartment(seeded_session, "C26")
+
+    create_reservation(
+        seeded_session, apartment_id=a5.id, channel=Channel.DIRECT,
+        check_in=TODAY, check_out=TODAY + datetime.timedelta(days=2),
+    )
+    create_reservation(
+        seeded_session, apartment_id=c22.id, channel=Channel.BOOKING,
+        check_in=TODAY, check_out=TODAY + datetime.timedelta(days=2),
+    )
+    create_reservation(
+        seeded_session, apartment_id=c26.id, channel=Channel.BOOKING,
+        check_in=TODAY, check_out=TODAY + datetime.timedelta(days=2),
+    )
+
+    summary = build_dashboard_summary(seeded_session, today=TODAY)
+
+    assert summary.channel_mix == {Channel.DIRECT: 1, Channel.BOOKING: 2, Channel.AIRBNB: 0}
+
+
 def test_cancelled_reservations_are_excluded_everywhere(seeded_session):
     from gs_pms.availability import cancel_reservation
 

@@ -1,3 +1,4 @@
+import { LogIn } from "lucide-react";
 import { useState } from "react";
 import { login } from "../api";
 
@@ -28,6 +29,7 @@ export default function Login({ onSuccess }: { onSuccess: () => void }) {
   return (
     <div className="login-shell">
       <form className="login-card" onSubmit={handleSubmit}>
+        <span className="login-brand-mark">GS</span>
         <h1>GS Apartments PMS</h1>
         <p className="subtitle">Sign in to continue</p>
 
@@ -45,6 +47,7 @@ export default function Login({ onSuccess }: { onSuccess: () => void }) {
         {error && <p className="error">{error}</p>}
 
         <button className="primary" type="submit" disabled={submitting}>
+          <LogIn size={16} />
           {submitting ? "Signing in…" : "Sign in"}
         </button>
       </form>

@@ -1,10 +1,22 @@
+import { History } from "lucide-react";
 import { useEffect, useState } from "react";
 import { getAuditLog } from "../api";
-import type { AuditLogEntry } from "../types";
+import { SkeletonRows } from "../Skeleton";
+import type { AuditAction, AuditLogEntry } from "../types";
 
 function actionLabel(action: string): string {
   return action.replaceAll("_", " ");
 }
+
+// Same idiom as SharedQueue's DECISION_PILL: color carries the outcome, not
+// just the action name, so the log is scannable without reading every row.
+const ACTION_PILL: Record<AuditAction, string> = {
+  RESERVATION_CREATED: "pill-active",
+  RESERVATION_UPDATED: "",
+  RESERVATION_CANCELLED: "pill-cancelled",
+  KAMM_ITEM_RESOLVED: "pill-resolved",
+  SHARED_ASSIGNMENT_RESOLVED: "pill-resolved",
+};
 
 export default function AuditLog() {
   const [entries, setEntries] = useState<AuditLogEntry[] | null>(null);
@@ -17,7 +29,6 @@ export default function AuditLog() {
   }, []);
 
   if (error) return <p className="error">{error}</p>;
-  if (!entries) return <p>Loading…</p>;
 
   return (
     <div>
@@ -28,10 +39,15 @@ export default function AuditLog() {
       </p>
 
       <section className="card">
-        <p className="eyebrow">History</p>
-        <p className="subtitle">{entries.length} entries</p>
+        <p className="eyebrow">
+          <History size={13} className="heading-icon" />
+          History
+        </p>
+        {entries && <p className="subtitle">{entries.length} entries</p>}
 
-        {entries.length === 0 ? (
+        {!entries ? (
+          <SkeletonRows />
+        ) : entries.length === 0 ? (
           <p className="subtitle">Nothing recorded yet.</p>
         ) : (
           <table>
@@ -49,13 +65,13 @@ export default function AuditLog() {
                 <tr key={entry.id}>
                   <td>{new Date(entry.created_at).toLocaleString()}</td>
                   <td>
-                    <span className="pill">{actionLabel(entry.action)}</span>
+                    <span className={`pill ${ACTION_PILL[entry.action]}`}>{actionLabel(entry.action)}</span>
                   </td>
                   <td>
                     {entry.entity_type} <span className="subtitle">{entry.entity_id.slice(0, 8)}</span>
                   </td>
                   <td>{entry.summary}</td>
-                  <td className="subtitle">
+                  <td className="subtitle mono">
                     {entry.before_state || "—"}
                     {entry.after_state ? ` → ${entry.after_state}` : ""}
                   </td>

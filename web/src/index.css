@@ -1,5 +1,6 @@
 :root {
-  font-family: "Segoe UI", system-ui, sans-serif;
+  font-family: "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Space Grotesk", "Inter", "Segoe UI", system-ui, sans-serif;
   color-scheme: light;
 
   /* Ink & chrome tokens */
@@ -10,6 +11,21 @@
   --page: #f4f6fb;
   --gridline: #e3e2da;
   --border: rgba(11, 11, 11, 0.1);
+
+  /* Brand - one hue family ties the sidebar, active nav state, and every
+     primary action together instead of two unrelated blues. */
+  --brand: #3a4ff0;
+  --brand-strong: #2c3fd0;
+  --brand-ink: #0b1030;
+  --brand-ink-raised: #141a45;
+
+  /* Elevation - two tiers: resting cards vs. anything that should visually
+     lift off the page (modals, hover states). */
+  --shadow-resting: 0 1px 2px rgba(20, 25, 60, 0.05), 0 1px 1px rgba(20, 25, 60, 0.04);
+  --shadow-raised: 0 10px 30px rgba(11, 16, 48, 0.12), 0 2px 8px rgba(11, 16, 48, 0.06);
+
+  --radius-md: 10px;
+  --radius-lg: 14px;
 
   /* Categorical channel identity - fixed order, never reassigned by filters.
      Slots 1-3 of the validated 8-hue palette (CVD-safe as a triple, both modes). */
@@ -31,61 +47,120 @@ body {
   margin: 0;
   background: var(--page);
   color: var(--ink-primary);
+  -webkit-font-smoothing: antialiased;
 }
 
 .shell {
   min-height: 100vh;
   display: flex;
-  flex-direction: column;
 }
 
-.topbar {
-  background: #10193a;
+.sidebar {
+  width: 236px;
+  flex-shrink: 0;
+  background: var(--brand-ink);
   color: #fff;
-  padding: 0 24px;
+  display: flex;
+  flex-direction: column;
+  padding: 18px 14px 20px;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+}
+
+.sidebar-brand {
   display: flex;
   align-items: center;
-  gap: 18px;
-  min-height: 56px;
-  flex-wrap: wrap;
-  row-gap: 6px;
-  padding-top: 8px;
-  padding-bottom: 8px;
+  gap: 10px;
+  padding: 6px 10px 22px;
 }
 
-.topbar .brand {
+.brand-mark {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: var(--brand);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
   font-weight: 700;
+  font-size: 13px;
   letter-spacing: 0.02em;
-  margin-right: 16px;
+  flex-shrink: 0;
 }
 
-.topbar a {
-  color: #c7cef0;
+.brand-name {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  font-size: 15px;
+  line-height: 1.25;
+}
+
+.brand-name small {
+  display: block;
+  font-weight: 500;
+  font-size: 11px;
+  color: #9aa4d6;
+  letter-spacing: 0.03em;
+}
+
+.sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+}
+
+.sidebar-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #aab3d6;
   text-decoration: none;
-  font-size: 14px;
-  padding: 6px 0;
+  font-size: 13.5px;
+  font-weight: 500;
+  padding: 9px 12px;
+  border-radius: 8px;
+  transition: background 0.12s ease, color 0.12s ease;
 }
 
-.topbar a.active,
-.topbar a:hover {
+.sidebar-link svg {
+  flex-shrink: 0;
+  opacity: 0.85;
+}
+
+.sidebar-link:hover {
+  background: rgba(255, 255, 255, 0.06);
   color: #fff;
-  border-bottom: 2px solid #5b7cfa;
 }
 
-.logout-button {
-  margin-left: auto;
+.sidebar-link.active {
+  background: var(--brand);
+  color: #fff;
+  font-weight: 600;
+}
+
+.sidebar-signout {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
   background: none;
-  border: 1px solid #3a4470;
-  color: #c7cef0;
-  border-radius: 6px;
-  padding: 6px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #aab3d6;
+  border-radius: 8px;
+  padding: 9px 12px;
   font-size: 13px;
   cursor: pointer;
+  text-align: left;
 }
 
-.logout-button:hover {
+.sidebar-signout:hover {
   color: #fff;
-  border-color: #5b7cfa;
+  border-color: rgba(255, 255, 255, 0.32);
 }
 
 .loading-screen {
@@ -101,23 +176,38 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #10193a;
+  background: radial-gradient(circle at 30% 20%, var(--brand-ink-raised), var(--brand-ink) 65%);
 }
 
 .login-card {
   background: var(--surface);
-  border-radius: 12px;
-  padding: 32px 28px;
-  width: 320px;
+  border-radius: var(--radius-lg);
+  padding: 36px 32px;
+  width: 340px;
   display: flex;
   flex-direction: column;
   gap: 14px;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--shadow-raised);
+}
+
+.login-brand-mark {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--brand);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 15px;
+  color: #fff;
+  margin-bottom: 6px;
 }
 
 .login-card h1 {
   margin: 0;
-  font-size: 18px;
+  font-size: 19px;
 }
 
 .login-card label {
@@ -130,22 +220,37 @@ body {
 
 .content {
   flex: 1;
-  padding: 24px 32px 48px;
-  max-width: 1300px;
+  min-width: 0;
+  padding: 32px 40px 56px;
+  max-width: 1320px;
   width: 100%;
   margin: 0 auto;
 }
 
 h1 {
-  font-size: 22px;
+  font-family: var(--font-display);
+  font-size: 27px;
+  font-weight: 700;
   margin-bottom: 4px;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
 }
 
 h2 {
-  font-size: 15px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 600;
   margin: 0 0 10px;
   color: var(--ink-primary);
+  letter-spacing: -0.01em;
+}
+
+.heading-icon {
+  color: currentColor;
+  opacity: 0.7;
+  flex-shrink: 0;
 }
 
 .subtitle {
@@ -155,6 +260,9 @@ h2 {
 }
 
 .eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 5px;
   color: var(--ink-muted);
   font-size: 11px;
   font-weight: 700;
@@ -164,7 +272,7 @@ h2 {
 }
 
 .link {
-  color: #2c3fd0;
+  color: var(--brand-strong);
   font-size: 13px;
   font-weight: 600;
   text-decoration: none;
@@ -177,10 +285,10 @@ h2 {
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 18px 20px;
+  border-radius: var(--radius-lg);
+  padding: 20px 22px;
   margin-bottom: 20px;
-  box-shadow: 0 1px 2px rgba(20, 25, 60, 0.04);
+  box-shadow: var(--shadow-resting);
 }
 
 .row-between {
@@ -257,11 +365,33 @@ h2 {
 .chip {
   background: var(--page);
   border: 1px solid var(--gridline);
-  border-radius: 6px;
+  border-radius: 8px;
   padding: 4px 10px;
   font-size: 13px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+
+.chip-row-spaced {
+  margin-bottom: 14px;
+}
+
+.button-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.chip-radio {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.chip-radio-disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
 }
 
 .form-grid {
@@ -281,46 +411,72 @@ h2 {
 
 input,
 select {
-  padding: 7px 8px;
+  padding: 8px 10px;
   border: 1px solid #d3d8e6;
-  border-radius: 6px;
+  border-radius: 8px;
   font-size: 14px;
   font-family: inherit;
+  background: var(--surface);
+  transition: border-color 0.12s ease;
+}
+
+input:hover,
+select:hover {
+  border-color: #b7c0da;
 }
 
 input:focus-visible,
 select:focus-visible,
 button:focus-visible {
-  outline: 2px solid #5b7cfa;
+  outline: 2px solid var(--brand);
   outline-offset: 1px;
 }
 
+button {
+  font-family: inherit;
+}
+
 button.primary {
-  background: #3a4ff0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: var(--brand);
   color: #fff;
   border: none;
-  border-radius: 6px;
-  padding: 9px 14px;
+  border-radius: 8px;
+  padding: 9px 16px;
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
   height: 36px;
+  box-shadow: 0 1px 2px rgba(58, 79, 240, 0.25);
+  transition: background 0.12s ease, box-shadow 0.12s ease, transform 0.06s ease;
 }
 
 button.primary:hover {
-  background: #2c3fd0;
+  background: var(--brand-strong);
+  box-shadow: 0 4px 12px rgba(58, 79, 240, 0.3);
+}
+
+button.primary:active {
+  transform: translateY(1px);
 }
 
 button.secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   background: var(--page);
   border: 1px solid var(--gridline);
-  border-radius: 6px;
+  border-radius: 8px;
   padding: 9px 14px;
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
   height: 36px;
   color: var(--ink-secondary);
+  transition: background 0.12s ease, color 0.12s ease;
 }
 
 button.secondary:hover {
@@ -334,6 +490,9 @@ button:disabled {
 }
 
 .link-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   background: none;
   border: none;
   color: color-mix(in srgb, var(--status-critical) 80%, black);
@@ -377,6 +536,129 @@ tr.muted td {
   color: var(--ink-muted);
 }
 
+.mono {
+  font-family: "Cascadia Mono", "SFMono-Regular", Consolas, monospace;
+  font-size: 12px;
+}
+
+.no-margin {
+  margin: 0;
+}
+
+/* Loading skeletons */
+
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: var(--gridline);
+}
+
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.7), transparent);
+  animation: skeleton-shimmer 1.4s infinite;
+}
+
+@keyframes skeleton-shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.skeleton-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Spinner - pairs with lucide's Loader2 icon on in-flight buttons. */
+.spin {
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+/* Toasts */
+
+.toast-stack {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 100;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--ink-primary);
+  color: #fff;
+  padding: 10px 16px;
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  font-weight: 500;
+  box-shadow: var(--shadow-raised);
+  animation: toast-in 0.18s ease;
+}
+
+.toast svg {
+  flex-shrink: 0;
+}
+
+.toast-success svg {
+  color: color-mix(in srgb, var(--status-good) 70%, white);
+}
+
+.toast-error svg {
+  color: color-mix(in srgb, var(--status-critical) 70%, white);
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* A single item in a longer list (channel listings, shared groups) - flat
+   and compact so a screen's worth of rows reads as one list, not a stack
+   of separate boxes the way nested .card did. */
+.listing-row {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--gridline);
+}
+
+.listing-row:last-child {
+  border-bottom: none;
+}
+
+.sync-result {
+  color: var(--ink-secondary);
+  font-size: 13px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--gridline);
+}
+
+.sync-result-list {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+.sync-result-list li {
+  margin-bottom: 2px;
+}
+
 .error {
   color: #b3261e;
   background: #fdecea;
@@ -398,12 +680,23 @@ tr.muted td {
 .stat-card {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  padding: 16px 18px;
   display: flex;
   flex-direction: column;
   gap: 4px;
-  box-shadow: 0 1px 2px rgba(20, 25, 60, 0.04);
+  box-shadow: var(--shadow-resting);
+  transition: box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+a:has(> .stat-card):hover .stat-card {
+  box-shadow: var(--shadow-raised);
+  transform: translateY(-1px);
+}
+
+.stat-card svg {
+  color: var(--brand);
+  margin-bottom: 2px;
 }
 
 .stat-card span {
@@ -412,8 +705,9 @@ tr.muted td {
 }
 
 .stat-card strong {
+  font-family: var(--font-display);
   font-size: 28px;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--ink-primary);
   line-height: 1.1;
 }
@@ -423,8 +717,57 @@ tr.muted td {
   background: color-mix(in srgb, var(--status-warning) 10%, white);
 }
 
+.stat-card-warning svg {
+  color: color-mix(in srgb, var(--status-warning) 65%, black);
+}
+
 .stat-card-warning strong {
   color: color-mix(in srgb, var(--status-warning) 65%, black);
+}
+
+/* Channel mix bar chart - see dataviz pass: fixed categorical order reused
+   from the channel badges/legend (--ch-* tokens), direct value labels
+   because --ch-direct fails contrast-vs-surface as a bare fill. */
+.channel-mix {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.channel-mix-row {
+  display: grid;
+  grid-template-columns: 64px 1fr 28px;
+  align-items: center;
+  gap: 12px;
+}
+
+.channel-mix-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+.channel-mix-track {
+  background: var(--page);
+  border-radius: 4px;
+  height: 10px;
+  overflow: hidden;
+}
+
+.channel-mix-fill {
+  height: 100%;
+  border-radius: 4px;
+  min-width: 3px;
+  background: var(--dot-color);
+  transition: width 0.3s ease;
+}
+
+.channel-mix-value {
+  font-size: 13px;
+  font-weight: 700;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-primary);
 }
 
 a:has(> .stat-card) {
@@ -556,7 +899,8 @@ a:has(> .stat-card) {
   overflow-x: auto;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-resting);
 }
 
 .calendar-table {
@@ -675,11 +1019,11 @@ a:has(> .stat-card) {
 
 .modal {
   background: var(--surface);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   padding: 24px;
   min-width: 280px;
   position: relative;
-  box-shadow: 0 16px 48px rgba(10, 14, 30, 0.2);
+  box-shadow: var(--shadow-raised);
 }
 
 .modal-close {
@@ -709,4 +1053,46 @@ a:has(> .stat-card) {
   margin: 0;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+
+/* Below this width the sidebar becomes a horizontal top bar instead - this
+   is a desktop-first ops tool, so this is a fallback for a narrow window,
+   not a full mobile redesign. */
+@media (max-width: 860px) {
+  .shell {
+    flex-direction: column;
+  }
+
+  .sidebar {
+    width: 100%;
+    height: auto;
+    position: static;
+    flex-direction: row;
+    align-items: center;
+    padding: 10px 16px;
+    overflow-x: auto;
+  }
+
+  .sidebar-brand {
+    padding: 0 14px 0 0;
+  }
+
+  .sidebar-nav {
+    flex-direction: row;
+    flex: initial;
+  }
+
+  .sidebar-link {
+    white-space: nowrap;
+  }
+
+  .sidebar-signout {
+    margin-top: 0;
+    margin-left: 12px;
+    white-space: nowrap;
+  }
+
+  .content {
+    padding: 20px 20px 40px;
+  }
 }

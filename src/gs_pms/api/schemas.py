@@ -203,3 +203,4 @@ class DashboardSummaryOut(BaseModel):
     upcoming_arrivals: list[ReservationOut]
     active_reservation_count: int
     pending_kamm_review_count: int
+    channel_mix: dict[Channel, int]

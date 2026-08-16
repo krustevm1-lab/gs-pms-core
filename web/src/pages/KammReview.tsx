@@ -1,3 +1,4 @@
+import { Check, Loader2, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   getApartments,
@@ -6,6 +7,8 @@ import {
   syncGmailAirbnbConfirmations,
   syncGmailKammNotifications,
 } from "../api";
+import { SkeletonRows } from "../Skeleton";
+import { useToast } from "../toast";
 import type { Apartment, GmailSyncResult, UnmatchedImportItem } from "../types";
 
 const KAMM_CODES = ["76", "77", "78", "92", "28", "29"];
@@ -13,6 +16,7 @@ const KAMM_CODES = ["76", "77", "78", "92", "28", "29"];
 type Draft = { apartment_id: string; check_in: string; check_out: string; guest_name: string };
 
 export default function KammReview() {
+  const showToast = useToast();
   const [items, setItems] = useState<UnmatchedImportItem[]>([]);
   const [apartments, setApartments] = useState<Apartment[]>([]);
   const [loading, setLoading] = useState(true);
@@ -92,6 +96,7 @@ export default function KammReview() {
         guest_name: draft.guest_name || null,
       });
       refresh();
+      showToast(`Resolved reservation ${item.external_reservation_id}.`);
     } catch (err) {
       setErrors((prev) => ({
         ...prev,
@@ -130,12 +135,13 @@ export default function KammReview() {
             <p className="eyebrow">Gmail import</p>
             <h2>Sync now</h2>
           </div>
-          <div style={{ display: "flex", gap: 8 }}>
+          <div className="button-row">
             <button
               className="secondary"
               disabled={syncing !== null}
               onClick={() => runSync("kamm")}
             >
+              {syncing === "kamm" ? <Loader2 size={15} className="spin" /> : <RefreshCw size={15} />}
               {syncing === "kamm" ? "Syncing…" : "Sync KAMM Booking emails"}
             </button>
             <button
@@ -143,6 +149,7 @@ export default function KammReview() {
               disabled={syncing !== null}
               onClick={() => runSync("airbnb")}
             >
+              {syncing === "airbnb" ? <Loader2 size={15} className="spin" /> : <RefreshCw size={15} />}
               {syncing === "airbnb" ? "Syncing…" : "Sync Airbnb confirmations"}
             </button>
           </div>
@@ -160,7 +167,9 @@ export default function KammReview() {
       </section>
 
       {loading ? (
-        <p>Loading…</p>
+        <section className="card">
+          <SkeletonRows />
+        </section>
       ) : items.length === 0 ? (
         <section className="card">
           <p className="subtitle">Nothing pending — every KAMM notification has been resolved.</p>
@@ -240,6 +249,7 @@ export default function KammReview() {
                 </label>
 
                 <button className="primary" onClick={() => resolve(item)}>
+                  <Check size={16} />
                   Resolve
                 </button>
               </div>

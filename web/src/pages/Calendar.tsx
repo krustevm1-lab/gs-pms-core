@@ -1,3 +1,4 @@
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { getApartments, getReservations } from "../api";
 import type { Apartment, Reservation } from "../types";
@@ -119,12 +120,12 @@ export default function Calendar() {
 
       <section className="card calendar-toolbar">
         <div className="month-nav">
-          <button className="secondary" onClick={() => setMonthKey((m) => shiftMonth(m, -1))}>
-            ‹
+          <button className="secondary" onClick={() => setMonthKey((m) => shiftMonth(m, -1))} aria-label="Previous month">
+            <ChevronLeft size={15} />
           </button>
           <strong>{monthKey}</strong>
-          <button className="secondary" onClick={() => setMonthKey((m) => shiftMonth(m, 1))}>
-            ›
+          <button className="secondary" onClick={() => setMonthKey((m) => shiftMonth(m, 1))} aria-label="Next month">
+            <ChevronRight size={15} />
           </button>
         </div>
 

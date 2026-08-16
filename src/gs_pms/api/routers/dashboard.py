@@ -21,4 +21,5 @@ def get_dashboard_summary(session: Session = Depends(get_session)) -> DashboardS
         upcoming_arrivals=[reservation_to_out(r) for r in summary.upcoming_arrivals],
         active_reservation_count=summary.active_reservation_count,
         pending_kamm_review_count=summary.pending_kamm_review_count,
+        channel_mix=summary.channel_mix,
     )

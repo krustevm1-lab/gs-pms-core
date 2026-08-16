@@ -1,3 +1,14 @@
+import {
+  Building2,
+  CalendarDays,
+  ClipboardList,
+  History,
+  Inbox,
+  LayoutDashboard,
+  Layers,
+  LogOut,
+  Rss,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { NavLink, Route, Routes } from "react-router-dom";
 import { getSession, logout } from "./api";
@@ -33,24 +44,60 @@ export default function App() {
     return <Login onSuccess={() => setAuthenticated(true)} />;
   }
 
+  const navLinkClass = ({ isActive }: { isActive: boolean }) =>
+    `sidebar-link${isActive ? " active" : ""}`;
+
   return (
     <div className="shell">
-      <nav className="topbar">
-        <span className="brand">GS Apartments PMS</span>
-        <NavLink to="/" end>
-          Dashboard
-        </NavLink>
-        <NavLink to="/calendar">Calendar</NavLink>
-        <NavLink to="/reservations">Reservations</NavLink>
-        <NavLink to="/apartments">Apartments</NavLink>
-        <NavLink to="/kamm-review">KAMM Review</NavLink>
-        <NavLink to="/shared-queue">Shared Queue</NavLink>
-        <NavLink to="/feeds">Feeds</NavLink>
-        <NavLink to="/audit-log">Audit Log</NavLink>
-        <button className="logout-button" onClick={handleLogout}>
+      <aside className="sidebar">
+        <div className="sidebar-brand">
+          <span className="brand-mark">GS</span>
+          <span className="brand-name">
+            GS Apartments
+            <small>PMS</small>
+          </span>
+        </div>
+
+        <nav className="sidebar-nav">
+          <NavLink to="/" end className={navLinkClass}>
+            <LayoutDashboard size={16} />
+            Dashboard
+          </NavLink>
+          <NavLink to="/calendar" className={navLinkClass}>
+            <CalendarDays size={16} />
+            Calendar
+          </NavLink>
+          <NavLink to="/reservations" className={navLinkClass}>
+            <ClipboardList size={16} />
+            Reservations
+          </NavLink>
+          <NavLink to="/apartments" className={navLinkClass}>
+            <Building2 size={16} />
+            Apartments
+          </NavLink>
+          <NavLink to="/kamm-review" className={navLinkClass}>
+            <Inbox size={16} />
+            KAMM Review
+          </NavLink>
+          <NavLink to="/shared-queue" className={navLinkClass}>
+            <Layers size={16} />
+            Shared Queue
+          </NavLink>
+          <NavLink to="/feeds" className={navLinkClass}>
+            <Rss size={16} />
+            Feeds
+          </NavLink>
+          <NavLink to="/audit-log" className={navLinkClass}>
+            <History size={16} />
+            Audit Log
+          </NavLink>
+        </nav>
+
+        <button className="sidebar-signout" onClick={handleLogout}>
+          <LogOut size={15} />
           Sign out
         </button>
-      </nav>
+      </aside>
 
       <main className="content">
         <Routes>

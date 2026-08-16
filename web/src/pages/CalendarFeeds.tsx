@@ -1,3 +1,4 @@
+import { Loader2, Plus, RefreshCw, Save } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   ApiError,
@@ -10,18 +11,20 @@ import {
   updateChannelListing,
   updateSharedGroup,
 } from "../api";
+import { SkeletonRows } from "../Skeleton";
+import { useToast } from "../toast";
 import type { Apartment, Channel, ChannelListing, FeedSyncResult, SharedInventoryGroup } from "../types";
 
 const CHANNELS: Channel[] = ["BOOKING", "AIRBNB"];
 
 function SyncResultSummary({ result }: { result: FeedSyncResult }) {
   return (
-    <div className="subtitle" style={{ marginTop: 8 }}>
+    <div className="sync-result">
       {result.events_seen} events — {result.created} created, {result.updated} updated,{" "}
       {result.cancelled} cancelled, {result.unchanged} unchanged
       {result.removed_from_queue ? `, ${result.removed_from_queue} dropped from queue` : ""}
       {result.skipped.length > 0 && (
-        <ul>
+        <ul className="sync-result-list">
           {result.skipped.map((s, i) => (
             <li key={i}>{s}</li>
           ))}
@@ -30,7 +33,7 @@ function SyncResultSummary({ result }: { result: FeedSyncResult }) {
       {result.warnings.length > 0 && (
         <div className="error">
           {result.warnings.map((w, i) => (
-            <p key={i} style={{ margin: 0 }}>
+            <p key={i} className="no-margin">
               {w}
             </p>
           ))}
@@ -41,14 +44,17 @@ function SyncResultSummary({ result }: { result: FeedSyncResult }) {
 }
 
 export default function CalendarFeeds() {
+  const showToast = useToast();
   const [apartments, setApartments] = useState<Apartment[]>([]);
-  const [listings, setListings] = useState<ChannelListing[]>([]);
+  const [listings, setListings] = useState<ChannelListing[] | null>(null);
   const [groups, setGroups] = useState<SharedInventoryGroup[]>([]);
   const [feedUrlDrafts, setFeedUrlDrafts] = useState<Record<string, string>>({});
   const [syncResults, setSyncResults] = useState<Record<string, FeedSyncResult>>({});
   const [syncErrors, setSyncErrors] = useState<Record<string, string>>({});
+  const [syncingId, setSyncingId] = useState<string | null>(null);
   const [newListing, setNewListing] = useState({ apartment_id: "", channel: "BOOKING" as Channel, feed_url: "" });
   const [formError, setFormError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   function refresh() {
     getChannelListings().then(setListings);
@@ -70,15 +76,18 @@ export default function CalendarFeeds() {
   async function saveListingUrl(listing: ChannelListing) {
     await updateChannelListing(listing.id, { feed_url: draftFor(listing.id, listing.feed_url) });
     refresh();
+    showToast(`Feed URL saved for ${listing.apartment_code} ${listing.channel}.`);
   }
 
   async function toggleListingActive(listing: ChannelListing) {
     await updateChannelListing(listing.id, { active: !listing.active });
     refresh();
+    showToast(`${listing.apartment_code} ${listing.channel} ${listing.active ? "deactivated" : "activated"}.`);
   }
 
   async function runListingSync(listing: ChannelListing) {
     setSyncErrors((prev) => ({ ...prev, [listing.id]: "" }));
+    setSyncingId(listing.id);
     try {
       const result = await syncChannelListing(listing.id);
       setSyncResults((prev) => ({ ...prev, [listing.id]: result }));
@@ -88,21 +97,26 @@ export default function CalendarFeeds() {
         ...prev,
         [listing.id]: err instanceof ApiError && typeof err.detail === "string" ? err.detail : "Sync failed.",
       }));
+    } finally {
+      setSyncingId(null);
     }
   }
 
   async function saveGroupUrl(group: SharedInventoryGroup) {
     await updateSharedGroup(group.id, { feed_url: draftFor(group.id, group.feed_url) });
     refresh();
+    showToast(`Feed URL saved for ${group.code}.`);
   }
 
   async function toggleGroupActive(group: SharedInventoryGroup) {
     await updateSharedGroup(group.id, { active: !group.active });
     refresh();
+    showToast(`${group.code} ${group.active ? "deactivated" : "activated"}.`);
   }
 
   async function runGroupSync(group: SharedInventoryGroup) {
     setSyncErrors((prev) => ({ ...prev, [group.id]: "" }));
+    setSyncingId(group.id);
     try {
       const result = await syncSharedGroup(group.id);
       setSyncResults((prev) => ({ ...prev, [group.id]: result }));
@@ -112,12 +126,15 @@ export default function CalendarFeeds() {
         ...prev,
         [group.id]: err instanceof ApiError && typeof err.detail === "string" ? err.detail : "Sync failed.",
       }));
+    } finally {
+      setSyncingId(null);
     }
   }
 
   async function handleAddListing(event: React.FormEvent) {
     event.preventDefault();
     setFormError("");
+    setSubmitting(true);
     try {
       await createChannelListing({
         apartment_id: newListing.apartment_id,
@@ -126,8 +143,11 @@ export default function CalendarFeeds() {
       });
       setNewListing((f) => ({ ...f, feed_url: "" }));
       refresh();
+      showToast("Channel listing added.");
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "Could not add channel listing.");
+    } finally {
+      setSubmitting(false);
     }
   }
 
@@ -178,8 +198,9 @@ export default function CalendarFeeds() {
               placeholder="https://…ics"
             />
           </label>
-          <button className="primary" type="submit">
-            Add listing
+          <button className="primary" type="submit" disabled={submitting}>
+            <Plus size={16} />
+            {submitting ? "Adding…" : "Add listing"}
           </button>
         </form>
         {formError && <p className="error">{formError}</p>}
@@ -189,11 +210,13 @@ export default function CalendarFeeds() {
         <p className="eyebrow">Per apartment</p>
         <h2>Channel listings</h2>
 
-        {listings.length === 0 ? (
+        {!listings ? (
+          <SkeletonRows />
+        ) : listings.length === 0 ? (
           <p className="subtitle">No channel listings configured yet.</p>
         ) : (
           listings.map((listing) => (
-            <div key={listing.id} className="card" style={{ marginBottom: 12 }}>
+            <div key={listing.id} className="listing-row">
               <div className="row-between">
                 <div>
                   <strong>{listing.apartment_code}</strong>{" "}
@@ -220,15 +243,17 @@ export default function CalendarFeeds() {
                     }
                   />
                 </label>
-                <button className="primary" onClick={() => saveListingUrl(listing)}>
+                <button className="secondary" onClick={() => saveListingUrl(listing)}>
+                  <Save size={15} />
                   Save URL
                 </button>
                 <button
                   className="primary"
-                  disabled={!listing.feed_url}
+                  disabled={!listing.feed_url || syncingId === listing.id}
                   onClick={() => runListingSync(listing)}
                 >
-                  Sync now
+                  {syncingId === listing.id ? <Loader2 size={16} className="spin" /> : <RefreshCw size={16} />}
+                  {syncingId === listing.id ? "Syncing…" : "Sync now"}
                 </button>
               </div>
 
@@ -244,7 +269,7 @@ export default function CalendarFeeds() {
         <h2>Shared groups</h2>
 
         {groups.map((group) => (
-          <div key={group.id} className="card" style={{ marginBottom: 12 }}>
+          <div key={group.id} className="listing-row">
             <div className="row-between">
               <div>
                 <strong>{group.code}</strong>{" "}
@@ -267,11 +292,17 @@ export default function CalendarFeeds() {
                   onChange={(e) => setFeedUrlDrafts((prev) => ({ ...prev, [group.id]: e.target.value }))}
                 />
               </label>
-              <button className="primary" onClick={() => saveGroupUrl(group)}>
+              <button className="secondary" onClick={() => saveGroupUrl(group)}>
+                <Save size={15} />
                 Save URL
               </button>
-              <button className="primary" disabled={!group.feed_url} onClick={() => runGroupSync(group)}>
-                Sync now
+              <button
+                className="primary"
+                disabled={!group.feed_url || syncingId === group.id}
+                onClick={() => runGroupSync(group)}
+              >
+                {syncingId === group.id ? <Loader2 size={16} className="spin" /> : <RefreshCw size={16} />}
+                {syncingId === group.id ? "Syncing…" : "Sync now"}
               </button>
             </div>
 

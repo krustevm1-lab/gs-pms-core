@@ -1,14 +1,19 @@
+import { Plus, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ApiError, cancelReservation, createReservation, getApartments, getReservations } from "../api";
+import { SkeletonRows } from "../Skeleton";
+import { useToast } from "../toast";
 import type { Apartment, Channel, Reservation } from "../types";
 
 const CHANNELS: Channel[] = ["DIRECT", "BOOKING", "AIRBNB"];
 
 export default function Reservations() {
+  const showToast = useToast();
   const [apartments, setApartments] = useState<Apartment[]>([]);
   const [reservations, setReservations] = useState<Reservation[]>([]);
   const [filterApartmentId, setFilterApartmentId] = useState("");
   const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [formError, setFormError] = useState("");
 
@@ -48,6 +53,7 @@ export default function Reservations() {
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     setFormError("");
+    setSubmitting(true);
 
     try {
       await createReservation({
@@ -63,6 +69,7 @@ export default function Reservations() {
       });
       setForm((f) => ({ ...f, check_in: "", check_out: "", notes: "", price: "", commission: "" }));
       refresh(filterApartmentId);
+      showToast("Reservation created.");
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
         const detail = err.detail as { message?: string } | string;
@@ -70,12 +77,15 @@ export default function Reservations() {
       } else {
         setFormError(err instanceof Error ? err.message : "Could not create reservation.");
       }
+    } finally {
+      setSubmitting(false);
     }
   }
 
   async function handleCancel(id: string) {
     await cancelReservation(id);
     refresh(filterApartmentId);
+    showToast("Reservation cancelled.");
   }
 
   return (
@@ -183,8 +193,9 @@ export default function Reservations() {
             </select>
           </label>
 
-          <button type="submit" className="primary">
-            Create reservation
+          <button type="submit" className="primary" disabled={submitting}>
+            <Plus size={16} />
+            {submitting ? "Creating…" : "Create reservation"}
           </button>
         </form>
         {formError && <p className="error">{formError}</p>}
@@ -212,7 +223,7 @@ export default function Reservations() {
 
         {error && <p className="error">{error}</p>}
         {loading ? (
-          <p>Loading…</p>
+          <SkeletonRows count={5} />
         ) : reservations.length === 0 ? (
           <p className="subtitle">No reservations yet.</p>
         ) : (
@@ -250,6 +261,7 @@ export default function Reservations() {
                   <td>
                     {r.status === "ACTIVE" && (
                       <button className="link-button" onClick={() => handleCancel(r.id)}>
+                        <X size={13} />
                         Cancel
                       </button>
                     )}

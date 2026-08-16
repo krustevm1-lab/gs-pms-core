@@ -1,5 +1,8 @@
+import { Check } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ApiError, getSharedQueue, resolveSharedQueueItem } from "../api";
+import { SkeletonRows } from "../Skeleton";
+import { useToast } from "../toast";
 import type { SharedQueueItem } from "../types";
 
 const DECISION_PILL: Record<string, string> = {
@@ -9,6 +12,7 @@ const DECISION_PILL: Record<string, string> = {
 };
 
 export default function SharedQueue() {
+  const showToast = useToast();
   const [items, setItems] = useState<SharedQueueItem[] | null>(null);
   const [selections, setSelections] = useState<Record<string, string>>({});
   const [notes, setNotes] = useState<Record<string, string>>({});
@@ -41,11 +45,12 @@ export default function SharedQueue() {
     setErrors((prev) => ({ ...prev, [item.id]: "" }));
 
     try {
-      await resolveSharedQueueItem(item.id, {
+      const result = await resolveSharedQueueItem(item.id, {
         apartment_id: selections[item.id] || null,
         note: notes[item.id] || null,
       });
       refresh();
+      showToast(`Assigned to ${result.apartment_code}.`);
     } catch (err) {
       const message =
         err instanceof ApiError
@@ -60,7 +65,16 @@ export default function SharedQueue() {
   }
 
   if (error) return <p className="error">{error}</p>;
-  if (!items) return <p>Loading…</p>;
+  if (!items) {
+    return (
+      <div>
+        <h1>Shared inventory queue</h1>
+        <section className="card">
+          <SkeletonRows />
+        </section>
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -91,18 +105,11 @@ export default function SharedQueue() {
               </div>
             </div>
 
-            <div className="chip-row" style={{ marginBottom: 14 }}>
+            <div className="chip-row chip-row-spaced">
               {item.apartment_options.map((option) => (
                 <label
                   key={option.apartment_id}
-                  className="chip"
-                  style={{
-                    cursor: option.available ? "pointer" : "not-allowed",
-                    opacity: option.available ? 1 : 0.5,
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 6,
-                  }}
+                  className={`chip chip-radio ${option.available ? "" : "chip-radio-disabled"}`}
                 >
                   <input
                     type="radio"
@@ -133,6 +140,7 @@ export default function SharedQueue() {
                   disabled={!selections[item.id]}
                   onClick={() => resolve(item)}
                 >
+                  <Check size={16} />
                   Assign
                 </button>
               </div>

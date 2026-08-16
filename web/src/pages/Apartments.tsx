@@ -1,5 +1,7 @@
+import { Building2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { getApartments } from "../api";
+import { SkeletonBlock } from "../Skeleton";
 import type { Apartment } from "../types";
 
 export default function Apartments() {
@@ -13,7 +15,24 @@ export default function Apartments() {
   }, []);
 
   if (error) return <p className="error">{error}</p>;
-  if (!apartments) return <p>Loading…</p>;
+  if (!apartments) {
+    return (
+      <div>
+        <h1>Apartments</h1>
+        <SkeletonBlock width={220} height={13} />
+        {[0, 1].map((i) => (
+          <section className="card" key={i}>
+            <SkeletonBlock width={140} height={16} />
+            <div className="chip-row" style={{ marginTop: 12 }}>
+              {Array.from({ length: 6 }).map((_, j) => (
+                <SkeletonBlock key={j} width={48} height={26} radius={8} />
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
+    );
+  }
 
   const byOrg = new Map<string, Apartment[]>();
   for (const apartment of apartments) {
@@ -33,7 +52,10 @@ export default function Apartments() {
           <div className="row-between">
             <div>
               <p className="eyebrow">Organization</p>
-              <h2>{orgName}</h2>
+              <h2>
+                <Building2 size={16} className="heading-icon" />
+                {orgName}
+              </h2>
             </div>
             <span className="pill">{list[0].organization.ownership_model}</span>
           </div>

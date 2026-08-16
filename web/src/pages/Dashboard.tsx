@@ -1,7 +1,15 @@
+import { AlertTriangle, ClipboardCheck, DoorOpen, LogIn, LogOut } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getDashboardSummary } from "../api";
-import type { DashboardSummary, Reservation } from "../types";
+import { SkeletonBlock, SkeletonRows, SkeletonStatGrid } from "../Skeleton";
+import type { Channel, DashboardSummary, Reservation } from "../types";
+
+const CHANNEL_MIX_ORDER: { key: Channel; label: string }[] = [
+  { key: "DIRECT", label: "Direct" },
+  { key: "BOOKING", label: "Booking" },
+  { key: "AIRBNB", label: "Airbnb" },
+];
 
 export default function Dashboard() {
   const [data, setData] = useState<DashboardSummary | null>(null);
@@ -16,7 +24,26 @@ export default function Dashboard() {
   useEffect(refresh, []);
 
   if (error) return <p className="error">{error}</p>;
-  if (!data) return <p>Loading…</p>;
+
+  if (!data) {
+    return (
+      <div>
+        <h1>Dashboard</h1>
+        <SkeletonBlock width={110} height={13} />
+        <div style={{ marginTop: 20 }}>
+          <SkeletonStatGrid />
+        </div>
+        <div className="two-col">
+          <section className="card">
+            <SkeletonRows />
+          </section>
+          <section className="card">
+            <SkeletonRows />
+          </section>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -24,11 +51,12 @@ export default function Dashboard() {
       <p className="subtitle">{data.today}</p>
 
       <section className="stat-grid">
-        <StatCard label="Arrivals today" value={data.arrivals_today.length} />
-        <StatCard label="Departures today" value={data.departures_today.length} />
-        <StatCard label="In house" value={data.in_house.length} />
-        <StatCard label="Active reservations" value={data.active_reservation_count} />
+        <StatCard icon={LogIn} label="Arrivals today" value={data.arrivals_today.length} />
+        <StatCard icon={LogOut} label="Departures today" value={data.departures_today.length} />
+        <StatCard icon={DoorOpen} label="In house" value={data.in_house.length} />
+        <StatCard icon={ClipboardCheck} label="Active reservations" value={data.active_reservation_count} />
         <StatCard
+          icon={AlertTriangle}
           label="KAMM review pending"
           value={data.pending_kamm_review_count}
           warning={data.pending_kamm_review_count > 0}
@@ -47,16 +75,24 @@ export default function Dashboard() {
           <ReservationMiniList items={data.upcoming_arrivals} emptyText="Nothing upcoming." showDate />
         </section>
       </div>
+
+      <section className="card">
+        <p className="eyebrow">By channel</p>
+        <h2>Active reservation mix</h2>
+        <ChannelMixChart mix={data.channel_mix} />
+      </section>
     </div>
   );
 }
 
 function StatCard({
+  icon: Icon,
   label,
   value,
   warning,
   linkTo,
 }: {
+  icon: React.ComponentType<{ size?: number }>;
   label: string;
   value: number;
   warning?: boolean;
@@ -64,12 +100,39 @@ function StatCard({
 }) {
   const body = (
     <div className={`stat-card ${warning ? "stat-card-warning" : ""}`}>
+      <Icon size={16} />
       <span>{label}</span>
       <strong>{value}</strong>
     </div>
   );
 
   return linkTo ? <Link to={linkTo}>{body}</Link> : body;
+}
+
+function ChannelMixChart({ mix }: { mix: Record<string, number> }) {
+  const max = Math.max(1, ...CHANNEL_MIX_ORDER.map((o) => mix[o.key] ?? 0));
+
+  return (
+    <div className="channel-mix">
+      {CHANNEL_MIX_ORDER.map((o) => {
+        const value = mix[o.key] ?? 0;
+        const pct = value === 0 ? 0 : Math.max(3, Math.round((value / max) * 100));
+        return (
+          <div
+            className="channel-mix-row"
+            key={o.key}
+            title={`${o.label}: ${value} active reservation${value === 1 ? "" : "s"}`}
+          >
+            <span className="channel-mix-label">{o.label}</span>
+            <div className="channel-mix-track">
+              <div className={`channel-mix-fill legend-${o.key}`} style={{ width: `${pct}%` }} />
+            </div>
+            <span className="channel-mix-value">{value}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
 }
 
 function ReservationMiniList({

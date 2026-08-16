@@ -86,6 +86,7 @@ export type DashboardSummary = {
   upcoming_arrivals: Reservation[];
   active_reservation_count: number;
   pending_kamm_review_count: number;
+  channel_mix: Record<Channel, number>;
 };
 
 export type AuditAction =

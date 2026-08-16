@@ -1,3 +1,5 @@
+import os
+
 from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
 from pydantic import BaseModel
 from sqlalchemy import select
@@ -16,6 +18,28 @@ from gs_pms.domain.models import User
 from gs_pms.scheduler import run_all_syncs_if_stale
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+
+# SameSite=None + Secure is required once the frontend (Vercel) and backend
+# (Render) are on genuinely different registrable domains, not just
+# different ports like local dev - SameSite=Lax cookies are excluded from
+# cross-site fetch/XHR requests by browsers (they're really meant for
+# top-level navigation, e.g. an OAuth redirect), so login would silently
+# "succeed" (the response body comes back fine) while the cookie never
+# actually gets stored/sent on the next request.
+#
+# Gated behind GS_PMS_SECURE_COOKIES rather than always-on: Secure cookies
+# need a real trustworthy-origin check, and Starlette's TestClient talks
+# over plain http://testserver (not real HTTPS, and not the "localhost"
+# hostname browsers special-case) - always-on Secure=True broke 39 tests
+# that log in via TestClient and expect the cookie to persist across
+# requests. Set GS_PMS_SECURE_COOKIES=1 on the real deployment's env vars;
+# leave it unset for local dev and tests.
+_CROSS_SITE_COOKIES = os.environ.get("GS_PMS_SECURE_COOKIES") == "1"
+_COOKIE_KWARGS = (
+    {"httponly": True, "samesite": "none", "secure": True}
+    if _CROSS_SITE_COOKIES
+    else {"httponly": True, "samesite": "lax", "secure": False}
+)
 
 
 class LoginIn(BaseModel):
@@ -67,8 +91,7 @@ def login(
         key=SESSION_COOKIE_NAME,
         value=create_session_token(user.id),
         max_age=SESSION_DURATION_SECONDS,
-        httponly=True,
-        samesite="lax",
+        **_COOKIE_KWARGS,
     )
 
     # Fallback for a "sleeps when idle" host, before an always-on one is in
@@ -85,7 +108,7 @@ def login(
 
 @router.post("/logout", response_model=SessionOut)
 def logout(response: Response):
-    response.delete_cookie(SESSION_COOKIE_NAME)
+    response.delete_cookie(SESSION_COOKIE_NAME, **_COOKIE_KWARGS)
     return SessionOut(authenticated=False)
 
 

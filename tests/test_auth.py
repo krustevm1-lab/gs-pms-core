@@ -16,6 +16,7 @@ from gs_pms.domain.models import SyncRun
 from gs_pms.seed import seed_portfolio, seed_users
 from sqlalchemy import select
 from gs_pms import scheduler
+from gs_pms.api.routers import auth as auth_router
 
 
 @pytest.fixture()
@@ -151,6 +152,40 @@ def test_logout_revokes_access(anon_client: TestClient):
     anon_client.post("/auth/logout")
 
     assert anon_client.get("/apartments").status_code == 401
+
+
+def test_login_cookie_defaults_to_lax_not_secure(anon_client: TestClient):
+    """Default (GS_PMS_SECURE_COOKIES unset, matching local dev and every
+    other test) - same-site Lax, no Secure flag. This is what makes the
+    cookie work over plain http://localhost and inside TestClient itself
+    (which talks over plain http://testserver, not real TLS)."""
+    response = anon_client.post(
+        "/auth/login", json={"username": "admin", "password": "test-admin-password"}
+    )
+    set_cookie = response.headers.get("set-cookie", "").lower()
+    assert "samesite=lax" in set_cookie
+    assert "secure" not in set_cookie
+
+
+def test_login_cookie_is_cross_site_when_secure_cookies_enabled(
+    anon_client: TestClient, monkeypatch: pytest.MonkeyPatch
+):
+    """GS_PMS_SECURE_COOKIES=1 (set on the real deployment, see auth.py) -
+    SameSite=None + Secure, required for the cookie to survive a genuinely
+    cross-site fetch (Vercel frontend -> Render backend). Without this, a
+    real deploy's login "succeeds" (response body comes back fine) but the
+    cookie silently never gets stored/sent - exactly what broke on the
+    first real deploy, before this flag existed."""
+    monkeypatch.setattr(
+        auth_router, "_COOKIE_KWARGS", {"httponly": True, "samesite": "none", "secure": True}
+    )
+
+    response = anon_client.post(
+        "/auth/login", json={"username": "admin", "password": "test-admin-password"}
+    )
+    set_cookie = response.headers.get("set-cookie", "").lower()
+    assert "samesite=none" in set_cookie
+    assert "secure" in set_cookie
 
 
 def test_successful_login_triggers_a_background_sync(anon_client: TestClient):

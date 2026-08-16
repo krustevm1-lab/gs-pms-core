@@ -56,6 +56,20 @@ app (login, list apartments, create/list/cancel a reservation with a decimal pri
 not just schema DDL. This matters because most hosting free tiers have an ephemeral filesystem, so
 SQLite's on-disk file wouldn't survive a redeploy/restart.
 
+**Deployed for real** (2026-08-16): backend on Render (Frankfurt, free tier), database on Neon
+(Frankfurt), frontend on Vercel - all connected and verified end-to-end (real login, real seeded
+portfolio, real cross-origin request from the actual Vercel domain to the actual Render domain).
+Hitting this milestone surfaced a real bug worth documenting: the session cookie was `SameSite=Lax`,
+which works fine locally (`localhost:5173` and `localhost:8000` count as the same *site* despite being
+different ports/origins) but silently breaks once frontend and backend are on genuinely different
+domains - `SameSite=Lax` cookies are excluded from cross-site fetch/XHR by browsers (they're meant for
+top-level navigation, not API calls), so login would return a real success body while the cookie never
+actually got stored. Fixed with `GS_PMS_SECURE_COOKIES=1` (set only on the real deployment) switching
+to `SameSite=None; Secure` - gated behind an env var rather than always-on because `Secure` cookies
+also don't survive Starlette's `TestClient`, which talks over plain `http://testserver`, not real TLS
+(broke 39 tests before this was made conditional). See `test_login_cookie_is_cross_site_when_secure_cookies_enabled`
+in `test_auth.py`.
+
 **Migrations**: schema changes go through Alembic now (`migrations/`), not `create_all`. Run
 `alembic revision --autogenerate -m "..."` after changing a model, then `alembic upgrade head` (or
 just restart the app — `run_migrations()` in `api/deps.py` runs it automatically on startup). Hit a

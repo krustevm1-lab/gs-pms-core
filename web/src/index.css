@@ -543,37 +543,40 @@ body {
 }
 
 .theme-toggle-floating,
-.login-content {
+.login-card-anchor {
   position: relative;
   z-index: 3;
 }
 
-.login-content {
-  display: flex;
-  align-items: center;
-  gap: 40px;
-}
-
+/* Mascot is positioned absolutely off the anchor's own box, so it never
+   affects the anchor's size - the anchor sizes to the form alone, which
+   keeps the card itself centered on the page instead of the whole
+   card+mascot group being centered (which pushed the card right). */
 .login-mascot-column {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 14px;
+  position: absolute;
+  right: 100%;
+  top: 50%;
+  margin-right: 26px;
+  transform: translateY(calc(-50% + 46px));
 }
 
 .login-mascot {
-  width: 150px;
+  width: 170px;
   height: auto;
   image-rendering: pixelated;
   animation: mascot-float 2.6s ease-in-out infinite;
   filter: drop-shadow(0 14px 22px rgba(0, 0, 0, 0.4));
 }
 
+/* Bubble sits by her head, tail aimed at her mouth - always white/dark-ink
+   regardless of theme, since it's a callout rather than themed chrome. */
 .login-speech-bubble {
-  position: relative;
-  max-width: 220px;
-  background: var(--surface);
-  color: var(--ink-primary);
+  position: absolute;
+  top: -24px;
+  right: -18px;
+  width: 176px;
+  background: #ffffff;
+  color: #1e293b;
   border-radius: 16px;
   padding: 12px 16px;
   font-family: var(--font-display);
@@ -587,14 +590,14 @@ body {
 .login-speech-bubble::after {
   content: "";
   position: absolute;
-  bottom: -9px;
-  left: 50%;
-  transform: translateX(-50%);
+  bottom: -13px;
+  left: 46px;
   width: 0;
   height: 0;
-  border-left: 9px solid transparent;
-  border-right: 9px solid transparent;
-  border-top: 9px solid var(--surface);
+  border-left: 6px solid transparent;
+  border-right: 3px solid transparent;
+  border-top: 13px solid #ffffff;
+  transform: rotate(24deg);
 }
 
 .login-speech-bubble p {

@@ -2,7 +2,7 @@ import { LogIn, Moon, Plane, Sun } from "lucide-react";
 import { useState } from "react";
 import logo from "../assets/logo.png";
 import loginPhoto from "../assets/login-photo.webp";
-import mascot from "../assets/mascot.png";
+import mascot from "../assets/mascot-captain.png";
 import { login } from "../api";
 import { Avatar } from "../Avatar";
 import type { User } from "../types";
@@ -110,7 +110,7 @@ export default function Login({
       >
         {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
       </button>
-      <div className="login-content">
+      <div className="login-card-anchor">
         <LoginMascot />
         <form className="login-card" onSubmit={handleSubmit}>
           <img src={logo} alt="GS Apartments" className="login-brand-mark" />

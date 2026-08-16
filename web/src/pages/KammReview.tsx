@@ -7,6 +7,7 @@ import {
   syncGmailAirbnbConfirmations,
   syncGmailKammNotifications,
 } from "../api";
+import { EmptyState } from "../EmptyState";
 import { SkeletonRows } from "../Skeleton";
 import { useToast } from "../toast";
 import type { Apartment, GmailSyncResult, UnmatchedImportItem } from "../types";
@@ -172,7 +173,7 @@ export default function KammReview() {
         </section>
       ) : items.length === 0 ? (
         <section className="card">
-          <p className="subtitle">Nothing pending — every KAMM notification has been resolved.</p>
+          <EmptyState title="Nothing pending" subtitle="Every KAMM notification has been resolved." />
         </section>
       ) : (
         items.map((item) => {

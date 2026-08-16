@@ -11,6 +11,7 @@ import {
   updateChannelListing,
   updateSharedGroup,
 } from "../api";
+import { EmptyState } from "../EmptyState";
 import { SkeletonRows } from "../Skeleton";
 import { useToast } from "../toast";
 import type { Apartment, Channel, ChannelListing, FeedSyncResult, SharedInventoryGroup } from "../types";
@@ -225,7 +226,7 @@ export default function CalendarFeeds() {
         {!listings ? (
           <SkeletonRows />
         ) : listingsByApartment.length === 0 ? (
-          <p className="subtitle">No channel listings configured yet.</p>
+          <EmptyState title="No channel listings configured yet" />
         ) : (
           listingsByApartment.map(({ apartment, listings: apartmentListings }) => {
             const isExpanded = !!expandedApartments[apartment.id];

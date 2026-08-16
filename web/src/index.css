@@ -321,11 +321,115 @@ body {
 }
 
 .loading-screen {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 100vh;
+  color: var(--ink-secondary);
+}
+
+.loading-mascot-wrap {
+  position: relative;
+  width: 110px;
+  height: 110px;
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 100vh;
+}
+
+.loading-mascot {
+  width: 96px;
+  height: auto;
+  image-rendering: pixelated;
+  animation: mascot-float 2.4s ease-in-out infinite;
+}
+
+.loading-bubble {
+  position: absolute;
+  bottom: 8px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--brand) 55%, transparent);
+  animation: bubble-rise 2.6s ease-in infinite;
+}
+
+.loading-bubble:nth-child(2) {
+  left: 30%;
+  animation-delay: 0.4s;
+}
+
+.loading-bubble:nth-child(3) {
+  right: 28%;
+  width: 4px;
+  height: 4px;
+  animation-delay: 1.1s;
+}
+
+.loading-bubble:nth-child(4) {
+  left: 48%;
+  width: 5px;
+  height: 5px;
+  animation-delay: 1.7s;
+}
+
+@keyframes bubble-rise {
+  0% {
+    transform: translateY(0) scale(1);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateY(-70px) scale(0.4);
+    opacity: 0;
+  }
+}
+
+/* Empty states - see EmptyState.tsx */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 20px 12px 8px;
+  gap: 2px;
+}
+
+.empty-state-mascot {
+  width: 92px;
+  height: auto;
+  image-rendering: pixelated;
+  animation: mascot-float 3.2s ease-in-out infinite;
+  margin-bottom: 8px;
+}
+
+.empty-state-title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--ink-primary);
+  margin: 0;
+}
+
+.empty-state-subtitle {
   color: var(--ink-secondary);
+  font-size: 13px;
+  margin: 2px 0 0;
+}
+
+@keyframes mascot-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
 }
 
 .login-shell {

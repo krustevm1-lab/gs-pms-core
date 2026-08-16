@@ -1,6 +1,7 @@
 import { History } from "lucide-react";
 import { useEffect, useState } from "react";
 import { getAuditLog } from "../api";
+import { EmptyState } from "../EmptyState";
 import { SkeletonRows } from "../Skeleton";
 import type { AuditAction, AuditLogEntry } from "../types";
 
@@ -47,7 +48,7 @@ export default function AuditLog() {
         {!entries ? (
           <SkeletonRows />
         ) : entries.length === 0 ? (
-          <p className="subtitle">Nothing recorded yet.</p>
+          <EmptyState title="Nothing recorded yet" />
         ) : (
           <table>
             <thead>

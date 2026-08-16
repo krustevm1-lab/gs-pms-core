@@ -8,6 +8,7 @@ import {
   getReservations,
   updateReservationGuest,
 } from "../api";
+import { EmptyState } from "../EmptyState";
 import { SkeletonRows } from "../Skeleton";
 import { useToast } from "../toast";
 import type { Apartment, Channel, Reservation } from "../types";
@@ -274,7 +275,7 @@ export default function Reservations() {
         {loading ? (
           <SkeletonRows count={5} />
         ) : reservations.length === 0 ? (
-          <p className="subtitle">No reservations yet.</p>
+          <EmptyState title="No reservations yet" subtitle="The sea is calm… for now." />
         ) : (
           <table>
             <thead>

@@ -1,6 +1,7 @@
 import { Check } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ApiError, getSharedQueue, resolveSharedQueueItem } from "../api";
+import { EmptyState } from "../EmptyState";
 import { SkeletonRows } from "../Skeleton";
 import { useToast } from "../toast";
 import type { SharedQueueItem } from "../types";
@@ -87,7 +88,7 @@ export default function SharedQueue() {
 
       {items.length === 0 ? (
         <section className="card">
-          <p className="subtitle">Nothing pending.</p>
+          <EmptyState title="Nothing pending" />
         </section>
       ) : (
         items.map((item) => (

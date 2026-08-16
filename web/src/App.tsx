@@ -14,6 +14,7 @@ import {
 import { useEffect, useState } from "react";
 import { NavLink, Route, Routes } from "react-router-dom";
 import logo from "./assets/logo.png";
+import mascot from "./assets/mascot.png";
 import { getSession, logout } from "./api";
 import { Avatar } from "./Avatar";
 import Apartments from "./pages/Apartments";
@@ -44,7 +45,17 @@ export default function App() {
   }
 
   if (user === undefined) {
-    return <p className="loading-screen">Loading…</p>;
+    return (
+      <div className="loading-screen">
+        <div className="loading-mascot-wrap">
+          <span className="loading-bubble" />
+          <span className="loading-bubble" />
+          <span className="loading-bubble" />
+          <img src={mascot} alt="" className="loading-mascot" />
+        </div>
+        <p>Loading…</p>
+      </div>
+    );
   }
 
   if (!user) {

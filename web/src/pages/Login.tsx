@@ -1,6 +1,7 @@
 import { LogIn, Moon, Plane, Sun } from "lucide-react";
 import { useState } from "react";
 import logo from "../assets/logo.png";
+import loginPhoto from "../assets/login-photo.webp";
 import { login } from "../api";
 
 // Beach umbrella (open canopy on a straight pole, ribs radiating to a
@@ -77,6 +78,8 @@ export default function Login({
 
   return (
     <div className="login-shell">
+      <img src={loginPhoto} alt="" className="login-photo" aria-hidden="true" />
+      <div className="login-scrim" aria-hidden="true" />
       <LoginBackdrop />
       <button
         className="theme-toggle-floating"

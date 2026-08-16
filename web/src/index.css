@@ -297,10 +297,33 @@ body {
   align-items: center;
   justify-content: center;
   overflow: hidden;
+  background: var(--brand-ink);
+}
+
+/* Layer stack: photo (0) -> dark/gold scrim (1) -> motif icons (2) ->
+   toggle/card (3). The photo is desaturated and darkened so it reads as
+   mood/texture behind the gradient, not a bright postcard competing with
+   the card - "keep the darker theme with the golden elements" was the
+   brief, so the scrim's job is to make sure that's still true regardless
+   of what photo ends up here. */
+.login-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 0;
+  filter: saturate(0.5) brightness(0.45) contrast(1.05);
+}
+
+.login-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
   background:
-    radial-gradient(circle at 78% 18%, color-mix(in srgb, var(--login-motif) 20%, transparent), transparent 45%),
-    radial-gradient(circle at 15% 85%, color-mix(in srgb, var(--brand) 25%, transparent), transparent 50%),
-    radial-gradient(circle at 30% 20%, var(--brand-ink-raised), var(--brand-ink) 65%);
+    radial-gradient(circle at 78% 18%, color-mix(in srgb, var(--login-motif) 28%, transparent), transparent 45%),
+    radial-gradient(circle at 15% 85%, color-mix(in srgb, var(--brand) 35%, transparent), transparent 50%),
+    linear-gradient(180deg, color-mix(in srgb, var(--brand-ink) 78%, transparent) 0%, color-mix(in srgb, var(--brand-ink) 92%, transparent) 100%);
 }
 
 /* Decorative backdrop echoing the brand mark's own motif - see
@@ -310,7 +333,7 @@ body {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  z-index: 0;
+  z-index: 2;
 }
 
 .login-backdrop-icon {
@@ -356,7 +379,7 @@ body {
 .theme-toggle-floating,
 .login-card {
   position: relative;
-  z-index: 1;
+  z-index: 3;
 }
 
 .theme-toggle-floating {

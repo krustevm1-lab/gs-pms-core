@@ -181,3 +181,46 @@ def test_airbnb_gmail_success_records_counts(sync_env: Session, monkeypatch):
     airbnb_runs = _runs(sync_env, SyncJobType.AIRBNB_GMAIL)
     assert airbnb_runs[0].status == SyncRunStatus.SUCCESS
     assert "1 email(s) seen" in airbnb_runs[0].summary
+
+
+def test_run_all_syncs_if_stale_runs_when_no_prior_runs_exist(sync_env: Session):
+    scheduler.run_all_syncs_if_stale()
+
+    assert len(_runs(sync_env, SyncJobType.KAMM_GMAIL)) == 1
+
+
+def test_run_all_syncs_if_stale_skips_when_a_recent_run_exists(sync_env: Session):
+    sync_env.add(
+        SyncRun(
+            job_type=SyncJobType.KAMM_GMAIL,
+            target_label=None,
+            status=SyncRunStatus.SUCCESS,
+            summary="0 email(s) seen, 0 queued, 0 skipped",
+            started_at=scheduler._utcnow() - datetime.timedelta(minutes=1),
+            finished_at=scheduler._utcnow() - datetime.timedelta(minutes=1),
+        )
+    )
+    sync_env.commit()
+
+    scheduler.run_all_syncs_if_stale()
+
+    # Only the seeded row from above - run_all_syncs_if_stale must not have run again.
+    assert len(_runs(sync_env, SyncJobType.KAMM_GMAIL)) == 1
+
+
+def test_run_all_syncs_if_stale_runs_again_once_the_gap_has_passed(sync_env: Session):
+    sync_env.add(
+        SyncRun(
+            job_type=SyncJobType.KAMM_GMAIL,
+            target_label=None,
+            status=SyncRunStatus.SUCCESS,
+            summary="0 email(s) seen, 0 queued, 0 skipped",
+            started_at=scheduler._utcnow() - datetime.timedelta(minutes=10),
+            finished_at=scheduler._utcnow() - datetime.timedelta(minutes=10),
+        )
+    )
+    sync_env.commit()
+
+    scheduler.run_all_syncs_if_stale(min_gap_minutes=5)
+
+    assert len(_runs(sync_env, SyncJobType.KAMM_GMAIL)) == 2

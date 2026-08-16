@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -13,6 +13,7 @@ from gs_pms.api.auth import (
 from gs_pms.api.deps import get_session
 from gs_pms.domain.enums import UserRole
 from gs_pms.domain.models import User
+from gs_pms.scheduler import run_all_syncs_if_stale
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -49,7 +50,12 @@ def _current_user_out(request: Request, session: Session) -> UserOut | None:
 
 
 @router.post("/login", response_model=SessionOut)
-def login(payload: LoginIn, response: Response, session: Session = Depends(get_session)):
+def login(
+    payload: LoginIn,
+    response: Response,
+    background_tasks: BackgroundTasks,
+    session: Session = Depends(get_session),
+):
     user = session.execute(
         select(User).where(User.username == payload.username)
     ).scalar_one_or_none()
@@ -64,6 +70,12 @@ def login(payload: LoginIn, response: Response, session: Session = Depends(get_s
         httponly=True,
         samesite="lax",
     )
+
+    # Fallback for a "sleeps when idle" host, before an always-on one is in
+    # place: the interval scheduler doesn't tick while the process is
+    # asleep, so give every login a chance to catch up. Backgrounded so it
+    # never slows down the login response; no-ops if a sync ran recently.
+    background_tasks.add_task(run_all_syncs_if_stale)
 
     return SessionOut(
         authenticated=True,

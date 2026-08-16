@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import datetime
 import logging
+import sys
 
 from apscheduler.schedulers.background import BackgroundScheduler
 from sqlalchemy import select
@@ -288,9 +289,54 @@ def run_all_syncs() -> None:
         session.close()
 
 
+LOGIN_TRIGGER_MIN_GAP_MINUTES = 5
+
+
+def _as_utc(dt: datetime.datetime) -> datetime.datetime:
+    return dt.replace(tzinfo=datetime.timezone.utc) if dt.tzinfo is None else dt.astimezone(datetime.timezone.utc)
+
+
+def run_all_syncs_if_stale(min_gap_minutes: int = LOGIN_TRIGGER_MIN_GAP_MINUTES) -> None:
+    """Login-triggered fallback for a "sleeps when idle" free host, before
+    an always-on host is picked: a sleeping service's interval scheduler
+    doesn't tick while asleep, so a sync would otherwise only happen when
+    someone manually clicks "sync now." This gives every login a chance to
+    catch up instead - called from the login endpoint as a background task,
+    so it never slows down the login response itself.
+
+    Skips if a sync already ran recently (the interval scheduler is alive
+    on an always-on host, or two people logged in close together) so
+    back-to-back logins don't hammer Gmail/iCal feeds needlessly. Safe to
+    leave wired in permanently even after moving to an always-on host -
+    it's a no-op there since the interval scheduler keeps things fresh.
+    """
+    session = new_session()
+    try:
+        latest = session.execute(
+            select(SyncRun.started_at).order_by(SyncRun.started_at.desc()).limit(1)
+        ).scalar_one_or_none()
+    finally:
+        session.close()
+
+    if latest is not None and _utcnow() - _as_utc(latest) < datetime.timedelta(minutes=min_gap_minutes):
+        return
+
+    run_all_syncs()
+
+
 def start_scheduler() -> None:
     global _scheduler
     if _scheduler is not None:
+        return
+
+    # A test constructing TestClient(app) runs this exact lifespan. Without
+    # this guard, every such test would start a real background thread that
+    # calls the real (working, on this machine) Gmail credential - an
+    # unintended live API call as a side effect of running the test suite,
+    # not a deliberate app action. Structural guard, not just "don't fire
+    # immediately": a job scheduled minutes out would still be a live,
+    # armed thread for the rest of the test process's life otherwise.
+    if "pytest" in sys.modules:
         return
 
     _scheduler = BackgroundScheduler()
@@ -299,7 +345,10 @@ def start_scheduler() -> None:
         "interval",
         minutes=SYNC_INTERVAL_MINUTES,
         id="run_all_syncs",
-        next_run_time=_utcnow(),
+        # No next_run_time=now here (no eager first run) - the
+        # login-triggered run_all_syncs_if_stale fallback already covers
+        # "give fresh data right after a restart," so the interval
+        # scheduler doesn't also need to fire immediately on startup.
     )
     _scheduler.start()
 

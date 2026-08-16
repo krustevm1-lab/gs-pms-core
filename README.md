@@ -31,7 +31,21 @@ active shared group, and both Gmail queries sync on their own, on the same funct
 "sync now" buttons already call — not a parallel code path. Every individual attempt (one apartment,
 one group, one Gmail query) writes its own `SyncRun` row, so one broken feed shows up on its own
 instead of being buried in a batch result; see it on the new **Sync Runs** page. Verified live against
-the real portfolio on 2026-08-16 — 17/17 succeeded on first run.
+the real portfolio on 2026-08-16 — 17/17 succeeded on first run, then the interval kept ticking on its
+own (68 total runs after ~1 hour, unattended).
+
+**Login also triggers a sync** (`run_all_syncs_if_stale`, backgrounded so it never slows down the
+login response itself) if the most recent `SyncRun` is more than 5 minutes old. This is deliberately a
+bootstrapping measure for hosting before an always-on server is in place: a host that sleeps when idle
+(the free tiers) stops the interval scheduler along with the rest of the process, so without this,
+data would only refresh when someone clicks "sync now." Every login becomes a catch-up point instead.
+Safe to leave wired in permanently even after moving to an always-on host - the staleness check makes
+it a no-op once the interval scheduler is reliably ticking on its own. **Important test-suite finding
+from building this**: `TestClient(app)` runs the same lifespan as the real app, so an early version of
+the interval scheduler (with an eager immediate first run) was starting a real background thread that
+called this machine's actual working Gmail credential on every test file that constructs a client -
+fixed by refusing to start the scheduler at all when `pytest` is loaded, and dropping the eager first
+run in favor of the login trigger, which is fully mocked in every test.
 
 **Migrations**: schema changes go through Alembic now (`migrations/`), not `create_all`. Run
 `alembic revision --autogenerate -m "..."` after changing a model, then `alembic upgrade head` (or
@@ -46,7 +60,10 @@ to `SharedInventoryGroup`) — exactly the failure mode this exists to prevent.
 - `src/gs_pms/scheduler.py` — the automation scheduler: `run_all_syncs()` loops over active channel
   listings/shared groups and both Gmail queries, isolating each attempt in its own try/except so a
   broken feed can't take the rest of the batch down or kill the scheduler thread silently, and logs
-  one `SyncRun` per attempt via `api/routers/sync_runs.py`.
+  one `SyncRun` per attempt via `api/routers/sync_runs.py`. `run_all_syncs_if_stale()` is the
+  login-triggered fallback for hosting before an always-on server is in place (see Status). Refuses to
+  start the real interval scheduler at all when `pytest` is loaded - see Status for why that guard
+  exists.
 - `src/gs_pms/availability.py` — the deterministic availability/conflict engine. Reservation
   intervals are half-open `[check_in, check_out)`: the check-out date is never an occupied night.
   Also handles idempotent external sync (`upsert_reservation_from_external`) so repeat iCal/Gmail

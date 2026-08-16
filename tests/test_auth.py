@@ -11,7 +11,11 @@ from sqlalchemy.pool import StaticPool
 from gs_pms.api.deps import get_session
 from gs_pms.app import app
 from gs_pms.db import init_db, make_session_factory
+from gs_pms.domain.enums import SyncJobType
+from gs_pms.domain.models import SyncRun
 from gs_pms.seed import seed_portfolio, seed_users
+from sqlalchemy import select
+from gs_pms import scheduler
 
 
 @pytest.fixture()
@@ -44,6 +48,17 @@ def anon_client(monkeypatch: pytest.MonkeyPatch):
             yield session
 
     app.dependency_overrides[get_session] = override_get_session
+
+    # Every successful login now fires run_all_syncs_if_stale as a
+    # background task (see routers/auth.py). Left unmocked, that would call
+    # the real get_gmail_service() - which on a machine that's completed the
+    # real OAuth flow (this one has) would make an actual Gmail API call as
+    # a side effect of running the test suite. Point it at this fixture's
+    # own in-memory engine and stub Gmail/iCal out, matching every other
+    # test module's "stay fully offline" convention.
+    monkeypatch.setattr(scheduler, "new_session", factory)
+    monkeypatch.setattr(scheduler, "get_gmail_service", lambda: object())
+    monkeypatch.setattr(scheduler, "fetch_messages", lambda service, query, **kwargs: [])
 
     with TestClient(app) as test_client:
         yield test_client
@@ -136,3 +151,20 @@ def test_logout_revokes_access(anon_client: TestClient):
     anon_client.post("/auth/logout")
 
     assert anon_client.get("/apartments").status_code == 401
+
+
+def test_successful_login_triggers_a_background_sync(anon_client: TestClient):
+    """The fallback for a host that sleeps when idle - see
+    run_all_syncs_if_stale. No prior SyncRun exists in a fresh seeded DB, so
+    login should trigger one."""
+    anon_client.post("/auth/login", json={"username": "admin", "password": "test-admin-password"})
+
+    runs = anon_client.get("/sync-runs").json()
+    assert any(r["job_type"] == "KAMM_GMAIL" for r in runs)
+
+
+def test_failed_login_does_not_trigger_a_background_sync(anon_client: TestClient):
+    anon_client.post("/auth/login", json={"username": "admin", "password": "wrong-password"})
+
+    with scheduler.new_session() as session:
+        assert session.execute(select(SyncRun)).first() is None

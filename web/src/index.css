@@ -3,14 +3,22 @@
   --font-display: "Space Grotesk", "Inter", "Segoe UI", system-ui, sans-serif;
   color-scheme: light;
 
-  /* Ink & chrome tokens */
-  --ink-primary: #0b0b0b;
-  --ink-secondary: #52514e;
-  --ink-muted: #898781;
-  --surface: #fcfcfb;
-  --page: #f4f6fb;
-  --gridline: #e3e2da;
-  --border: rgba(11, 11, 11, 0.1);
+  /* Ink & chrome tokens - a cool (blue-leaning) neutral scale, matching the
+     brand hue instead of the previous warm grays that clashed with it. */
+  --ink-primary: #0f172a;
+  --ink-secondary: #475569;
+  --ink-muted: #64748b;
+  --surface: #ffffff;
+  --page: #eef1f8;
+  --gridline: #e2e8f0;
+  --border: rgba(15, 23, 42, 0.1);
+  --input-border: #cbd5e1;
+  --input-border-hover: #94a3b8;
+  --hover-tint: #eef1fb;
+  --table-hover: #f7f8fc;
+  --skeleton-shimmer: rgba(255, 255, 255, 0.7);
+  --calendar-date-col-bg: #fafbff;
+  --calendar-weekend-bg: #fbfaf5;
 
   /* Brand - one hue family ties the sidebar, active nav state, and every
      primary action together instead of two unrelated blues. */
@@ -28,7 +36,9 @@
   --radius-lg: 14px;
 
   /* Categorical channel identity - fixed order, never reassigned by filters.
-     Slots 1-3 of the validated 8-hue palette (CVD-safe as a triple, both modes). */
+     Slots 1-3 of the validated 8-hue palette (CVD-safe as a triple). Dark
+     mode uses its own validated steps for the same three slots, not a flip -
+     see the @media/[data-theme] blocks below. */
   --ch-booking: #2a78d6; /* slot 1: blue */
   --ch-airbnb: #eb6834; /* slot 2: orange */
   --ch-direct: #1baf7a; /* slot 3: aqua */
@@ -37,6 +47,118 @@
   --status-good: #0ca30c;
   --status-warning: #fab219;
   --status-critical: #d03b3b;
+
+  /* Tint/shade targets for pill/badge/error fills: light mode dilutes a
+     status/channel color toward white for the background and toward black
+     for the text. Dark mode's equivalents (below) dilute toward the card
+     surface and toward white instead - mixing toward literal white/black
+     the same way would either wash out or vanish against a dark card. */
+  --mix-tint: white;
+  --mix-shade: black;
+  --pill-tint-pct: 15%;
+  --pill-text-pct: 65%;
+  --pill-border-pct: 0%;
+
+  --error-bg: #fdecea;
+  --error-ink: #b3261e;
+
+  /* Toast chrome is always dark regardless of app theme - same idea as the
+     sidebar, a fixed high-contrast surface rather than something themed. */
+  --toast-bg: var(--brand-ink);
+  --toast-ink: #fff;
+}
+
+/* Dark mode is SELECTED, not an automatic flip: its own steps, chosen and
+   validated (dataviz skill's validate_palette.js) against this app's actual
+   dark surface (#1e293b), not derived by inverting the light values. Declared
+   under both the media query (OS setting) and the [data-theme] scope (the
+   in-app toggle in theme.ts) so the explicit toggle always wins - see
+   dataviz skill's palette.md "How to use these values". */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+
+    --ink-primary: #f1f5f9;
+    --ink-secondary: #cbd5e1;
+    --ink-muted: #94a3b8;
+    --surface: #1e293b;
+    --page: #0f172a;
+    --gridline: #334155;
+    --border: rgba(241, 245, 249, 0.1);
+    --input-border: #3f4c66;
+    --input-border-hover: #56637f;
+    --hover-tint: #263349;
+    --table-hover: rgba(255, 255, 255, 0.03);
+    --skeleton-shimmer: rgba(255, 255, 255, 0.12);
+    --calendar-date-col-bg: #1a2436;
+    --calendar-weekend-bg: #202c42;
+
+    --brand: #6d7cf5;
+    --brand-strong: #8290f7;
+
+    --shadow-resting: 0 1px 2px rgba(0, 0, 0, 0.3), 0 1px 1px rgba(0, 0, 0, 0.24);
+    --shadow-raised: 0 10px 30px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.3);
+
+    --ch-booking: #3987e5;
+    --ch-airbnb: #d95926;
+    --ch-direct: #199e70;
+
+    /* good/warning are the dataviz skill's "fixed, never themed" status
+       steps - they clear 3:1 on our dark surface as-is. critical does not
+       (3.04:1, uncomfortably thin against #1e293b vs. the skill's #1a1a19
+       reference) - swapped to the skill's own dark-mode red categorical
+       slot (#e66767, 4.53:1) rather than inventing a new hex. */
+    --status-critical: #e66767;
+
+    --mix-tint: var(--surface);
+    --mix-shade: white;
+    --pill-tint-pct: 26%;
+    --pill-text-pct: 80%;
+    --pill-border-pct: 45%;
+
+    --error-bg: color-mix(in srgb, var(--status-critical) 22%, var(--surface));
+    --error-ink: color-mix(in srgb, var(--status-critical) 82%, white);
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --ink-primary: #f1f5f9;
+  --ink-secondary: #cbd5e1;
+  --ink-muted: #94a3b8;
+  --surface: #1e293b;
+  --page: #0f172a;
+  --gridline: #334155;
+  --border: rgba(241, 245, 249, 0.1);
+  --input-border: #3f4c66;
+  --input-border-hover: #56637f;
+  --hover-tint: #263349;
+  --table-hover: rgba(255, 255, 255, 0.03);
+  --skeleton-shimmer: rgba(255, 255, 255, 0.12);
+  --calendar-date-col-bg: #1a2436;
+  --calendar-weekend-bg: #202c42;
+
+  --brand: #6d7cf5;
+  --brand-strong: #8290f7;
+
+  --shadow-resting: 0 1px 2px rgba(0, 0, 0, 0.3), 0 1px 1px rgba(0, 0, 0, 0.24);
+  --shadow-raised: 0 10px 30px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.3);
+
+  --ch-booking: #3987e5;
+  --ch-airbnb: #d95926;
+  --ch-direct: #199e70;
+
+  --status-critical: #e66767;
+
+  --mix-tint: var(--surface);
+  --mix-shade: white;
+  --pill-tint-pct: 26%;
+  --pill-text-pct: 80%;
+  --pill-border-pct: 45%;
+
+  --error-bg: color-mix(in srgb, var(--status-critical) 22%, var(--surface));
+  --error-ink: color-mix(in srgb, var(--status-critical) 82%, white);
 }
 
 * {
@@ -172,11 +294,34 @@ body {
 }
 
 .login-shell {
+  position: relative;
   min-height: 100vh;
   display: flex;
   align-items: center;
   justify-content: center;
   background: radial-gradient(circle at 30% 20%, var(--brand-ink-raised), var(--brand-ink) 65%);
+}
+
+.theme-toggle-floating {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #c7cef0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.theme-toggle-floating:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
 }
 
 .login-card {
@@ -305,29 +450,34 @@ h2 {
   font-weight: 600;
   padding: 2px 8px;
   border-radius: 999px;
-  background: #eef1fb;
-  color: #3a4a9f;
+  background: color-mix(in srgb, var(--brand) var(--pill-tint-pct), var(--mix-tint));
+  color: color-mix(in srgb, var(--brand) var(--pill-text-pct), var(--mix-shade));
+  border: 1px solid color-mix(in srgb, var(--brand) var(--pill-border-pct), transparent);
   margin-bottom: 8px;
 }
 
 .pill-active {
-  background: color-mix(in srgb, var(--status-good) 14%, white);
-  color: color-mix(in srgb, var(--status-good) 65%, black);
+  background: color-mix(in srgb, var(--status-good) var(--pill-tint-pct), var(--mix-tint));
+  color: color-mix(in srgb, var(--status-good) var(--pill-text-pct), var(--mix-shade));
+  border: 1px solid color-mix(in srgb, var(--status-good) var(--pill-border-pct), transparent);
 }
 
 .pill-cancelled {
-  background: color-mix(in srgb, var(--status-critical) 14%, white);
-  color: color-mix(in srgb, var(--status-critical) 68%, black);
+  background: color-mix(in srgb, var(--status-critical) var(--pill-tint-pct), var(--mix-tint));
+  color: color-mix(in srgb, var(--status-critical) var(--pill-text-pct), var(--mix-shade));
+  border: 1px solid color-mix(in srgb, var(--status-critical) var(--pill-border-pct), transparent);
 }
 
 .pill-pending {
-  background: color-mix(in srgb, var(--status-warning) 18%, white);
-  color: color-mix(in srgb, var(--status-warning) 60%, black);
+  background: color-mix(in srgb, var(--status-warning) var(--pill-tint-pct), var(--mix-tint));
+  color: color-mix(in srgb, var(--status-warning) var(--pill-text-pct), var(--mix-shade));
+  border: 1px solid color-mix(in srgb, var(--status-warning) var(--pill-border-pct), transparent);
 }
 
 .pill-resolved {
-  background: color-mix(in srgb, var(--status-good) 14%, white);
-  color: color-mix(in srgb, var(--status-good) 65%, black);
+  background: color-mix(in srgb, var(--status-good) var(--pill-tint-pct), var(--mix-tint));
+  color: color-mix(in srgb, var(--status-good) var(--pill-text-pct), var(--mix-shade));
+  border: 1px solid color-mix(in srgb, var(--status-good) var(--pill-border-pct), transparent);
 }
 
 /* Channel badges: tint background + shade text, same treatment as the
@@ -342,18 +492,21 @@ h2 {
 }
 
 .channel-badge-DIRECT {
-  background: color-mix(in srgb, var(--ch-direct) 16%, white);
-  color: color-mix(in srgb, var(--ch-direct) 72%, black);
+  background: color-mix(in srgb, var(--ch-direct) var(--pill-tint-pct), var(--mix-tint));
+  color: color-mix(in srgb, var(--ch-direct) var(--pill-text-pct), var(--mix-shade));
+  border: 1px solid color-mix(in srgb, var(--ch-direct) var(--pill-border-pct), transparent);
 }
 
 .channel-badge-BOOKING {
-  background: color-mix(in srgb, var(--ch-booking) 14%, white);
-  color: color-mix(in srgb, var(--ch-booking) 65%, black);
+  background: color-mix(in srgb, var(--ch-booking) var(--pill-tint-pct), var(--mix-tint));
+  color: color-mix(in srgb, var(--ch-booking) var(--pill-text-pct), var(--mix-shade));
+  border: 1px solid color-mix(in srgb, var(--ch-booking) var(--pill-border-pct), transparent);
 }
 
 .channel-badge-AIRBNB {
-  background: color-mix(in srgb, var(--ch-airbnb) 16%, white);
-  color: color-mix(in srgb, var(--ch-airbnb) 60%, black);
+  background: color-mix(in srgb, var(--ch-airbnb) var(--pill-tint-pct), var(--mix-tint));
+  color: color-mix(in srgb, var(--ch-airbnb) var(--pill-text-pct), var(--mix-shade));
+  border: 1px solid color-mix(in srgb, var(--ch-airbnb) var(--pill-border-pct), transparent);
 }
 
 .chip-row {
@@ -412,17 +565,18 @@ h2 {
 input,
 select {
   padding: 8px 10px;
-  border: 1px solid #d3d8e6;
+  border: 1px solid var(--input-border);
   border-radius: 8px;
   font-size: 14px;
   font-family: inherit;
   background: var(--surface);
+  color: var(--ink-primary);
   transition: border-color 0.12s ease;
 }
 
 input:hover,
 select:hover {
-  border-color: #b7c0da;
+  border-color: var(--input-border-hover);
 }
 
 input:focus-visible,
@@ -450,13 +604,13 @@ button.primary {
   font-weight: 600;
   cursor: pointer;
   height: 36px;
-  box-shadow: 0 1px 2px rgba(58, 79, 240, 0.25);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--brand) 25%, transparent);
   transition: background 0.12s ease, box-shadow 0.12s ease, transform 0.06s ease;
 }
 
 button.primary:hover {
   background: var(--brand-strong);
-  box-shadow: 0 4px 12px rgba(58, 79, 240, 0.3);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--brand) 30%, transparent);
 }
 
 button.primary:active {
@@ -480,7 +634,7 @@ button.secondary {
 }
 
 button.secondary:hover {
-  background: #eef1fb;
+  background: var(--hover-tint);
   color: var(--ink-primary);
 }
 
@@ -495,7 +649,7 @@ button:disabled {
   gap: 4px;
   background: none;
   border: none;
-  color: color-mix(in srgb, var(--status-critical) 80%, black);
+  color: color-mix(in srgb, var(--status-critical) 80%, var(--mix-shade));
   cursor: pointer;
   font-size: 13px;
   padding: 0;
@@ -523,7 +677,7 @@ th {
 }
 
 tbody tr:hover td {
-  background: #f7f8fc;
+  background: var(--table-hover);
 }
 
 /* Numeric table columns (dates) read better with tabular figures. */
@@ -558,7 +712,7 @@ tr.muted td {
   position: absolute;
   inset: 0;
   transform: translateX(-100%);
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.7), transparent);
+  background: linear-gradient(90deg, transparent, var(--skeleton-shimmer), transparent);
   animation: skeleton-shimmer 1.4s infinite;
 }
 
@@ -601,8 +755,8 @@ tr.muted td {
   display: flex;
   align-items: center;
   gap: 8px;
-  background: var(--ink-primary);
-  color: #fff;
+  background: var(--toast-bg);
+  color: var(--toast-ink);
   padding: 10px 16px;
   border-radius: var(--radius-md);
   font-size: 13px;
@@ -660,8 +814,8 @@ tr.muted td {
 }
 
 .error {
-  color: #b3261e;
-  background: #fdecea;
+  color: var(--error-ink);
+  background: var(--error-bg);
   border-radius: 6px;
   padding: 8px 10px;
   font-size: 13px;
@@ -714,15 +868,15 @@ a:has(> .stat-card):hover .stat-card {
 
 .stat-card-warning {
   border-color: color-mix(in srgb, var(--status-warning) 55%, transparent);
-  background: color-mix(in srgb, var(--status-warning) 10%, white);
+  background: color-mix(in srgb, var(--status-warning) 12%, var(--mix-tint));
 }
 
 .stat-card-warning svg {
-  color: color-mix(in srgb, var(--status-warning) 65%, black);
+  color: color-mix(in srgb, var(--status-warning) 65%, var(--mix-shade));
 }
 
 .stat-card-warning strong {
-  color: color-mix(in srgb, var(--status-warning) 65%, black);
+  color: color-mix(in srgb, var(--status-warning) 65%, var(--mix-shade));
 }
 
 /* Channel mix bar chart - see dataviz pass: fixed categorical order reused
@@ -851,7 +1005,7 @@ a:has(> .stat-card) {
 }
 
 .month-nav button.secondary:hover {
-  background: #eef1fb;
+  background: var(--hover-tint);
   color: var(--ink-primary);
 }
 
@@ -950,7 +1104,7 @@ a:has(> .stat-card) {
 .calendar-date-col {
   position: sticky;
   left: 0;
-  background: #fafbff;
+  background: var(--calendar-date-col-bg);
   text-align: left !important;
   padding-left: 8px !important;
   white-space: nowrap;
@@ -964,7 +1118,7 @@ a:has(> .stat-card) {
 
 .calendar-table tr.weekend td,
 .calendar-table tr.weekend th {
-  background: #fbfaf5;
+  background: var(--calendar-weekend-bg);
 }
 
 .calendar-table td.occupied {

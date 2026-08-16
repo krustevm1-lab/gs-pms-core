@@ -7,7 +7,9 @@ import {
   LayoutDashboard,
   Layers,
   LogOut,
+  Moon,
   Rss,
+  Sun,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { NavLink, Route, Routes } from "react-router-dom";
@@ -21,9 +23,11 @@ import KammReview from "./pages/KammReview";
 import Login from "./pages/Login";
 import Reservations from "./pages/Reservations";
 import SharedQueue from "./pages/SharedQueue";
+import { useTheme } from "./theme";
 
 export default function App() {
   const [authenticated, setAuthenticated] = useState<boolean | null>(null);
+  const { theme, toggle: toggleTheme } = useTheme();
 
   useEffect(() => {
     getSession()
@@ -41,7 +45,7 @@ export default function App() {
   }
 
   if (!authenticated) {
-    return <Login onSuccess={() => setAuthenticated(true)} />;
+    return <Login onSuccess={() => setAuthenticated(true)} theme={theme} onToggleTheme={toggleTheme} />;
   }
 
   const navLinkClass = ({ isActive }: { isActive: boolean }) =>
@@ -92,6 +96,15 @@ export default function App() {
             Audit Log
           </NavLink>
         </nav>
+
+        <button
+          className="sidebar-signout"
+          onClick={toggleTheme}
+          aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+        >
+          {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
+          {theme === "dark" ? "Light mode" : "Dark mode"}
+        </button>
 
         <button className="sidebar-signout" onClick={handleLogout}>
           <LogOut size={15} />

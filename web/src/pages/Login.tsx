@@ -1,8 +1,16 @@
-import { LogIn } from "lucide-react";
+import { LogIn, Moon, Sun } from "lucide-react";
 import { useState } from "react";
 import { login } from "../api";
 
-export default function Login({ onSuccess }: { onSuccess: () => void }) {
+export default function Login({
+  onSuccess,
+  theme,
+  onToggleTheme,
+}: {
+  onSuccess: () => void;
+  theme: "light" | "dark";
+  onToggleTheme: () => void;
+}) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -28,6 +36,13 @@ export default function Login({ onSuccess }: { onSuccess: () => void }) {
 
   return (
     <div className="login-shell">
+      <button
+        className="theme-toggle-floating"
+        onClick={onToggleTheme}
+        aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+      >
+        {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
+      </button>
       <form className="login-card" onSubmit={handleSubmit}>
         <span className="login-brand-mark">GS</span>
         <h1>GS Apartments PMS</h1>

@@ -1,4 +1,4 @@
-import { Loader2, Plus, RefreshCw, Save } from "lucide-react";
+import { ChevronRight, Loader2, Plus, RefreshCw, Save } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   ApiError,
@@ -52,6 +52,7 @@ export default function CalendarFeeds() {
   const [syncResults, setSyncResults] = useState<Record<string, FeedSyncResult>>({});
   const [syncErrors, setSyncErrors] = useState<Record<string, string>>({});
   const [syncingId, setSyncingId] = useState<string | null>(null);
+  const [expandedApartments, setExpandedApartments] = useState<Record<string, boolean>>({});
   const [newListing, setNewListing] = useState({ apartment_id: "", channel: "BOOKING" as Channel, feed_url: "" });
   const [formError, setFormError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -71,6 +72,10 @@ export default function CalendarFeeds() {
 
   function draftFor(id: string, current: string | null): string {
     return feedUrlDrafts[id] ?? current ?? "";
+  }
+
+  function toggleExpanded(apartmentId: string) {
+    setExpandedApartments((prev) => ({ ...prev, [apartmentId]: !prev[apartmentId] }));
   }
 
   async function saveListingUrl(listing: ChannelListing) {
@@ -151,6 +156,13 @@ export default function CalendarFeeds() {
     }
   }
 
+  const listingsByApartment = apartments
+    .map((apartment) => ({
+      apartment,
+      listings: (listings ?? []).filter((l) => l.apartment_id === apartment.id),
+    }))
+    .filter((group) => group.listings.length > 0);
+
   return (
     <div>
       <h1>Calendar feeds</h1>
@@ -212,55 +224,90 @@ export default function CalendarFeeds() {
 
         {!listings ? (
           <SkeletonRows />
-        ) : listings.length === 0 ? (
+        ) : listingsByApartment.length === 0 ? (
           <p className="subtitle">No channel listings configured yet.</p>
         ) : (
-          listings.map((listing) => (
-            <div key={listing.id} className="listing-row">
-              <div className="row-between">
-                <div>
-                  <strong>{listing.apartment_code}</strong>{" "}
-                  <span className={`channel-badge channel-badge-${listing.channel}`}>
-                    {listing.channel}
-                  </span>{" "}
-                  <span className={`pill ${listing.active ? "pill-active" : "pill-cancelled"}`}>
-                    {listing.active ? "ACTIVE" : "INACTIVE"}
-                  </span>
-                </div>
-                <button className="link-button" onClick={() => toggleListingActive(listing)}>
-                  {listing.active ? "Deactivate" : "Activate"}
-                </button>
-              </div>
-
-              <div className="form-grid">
-                <label>
-                  Feed URL
-                  <input
-                    type="text"
-                    value={draftFor(listing.id, listing.feed_url)}
-                    onChange={(e) =>
-                      setFeedUrlDrafts((prev) => ({ ...prev, [listing.id]: e.target.value }))
-                    }
-                  />
-                </label>
-                <button className="secondary" onClick={() => saveListingUrl(listing)}>
-                  <Save size={15} />
-                  Save URL
-                </button>
+          listingsByApartment.map(({ apartment, listings: apartmentListings }) => {
+            const isExpanded = !!expandedApartments[apartment.id];
+            return (
+              <div key={apartment.id} className="listing-row">
                 <button
-                  className="primary"
-                  disabled={!listing.feed_url || syncingId === listing.id}
-                  onClick={() => runListingSync(listing)}
+                  className="apartment-group-toggle"
+                  onClick={() => toggleExpanded(apartment.id)}
+                  aria-expanded={isExpanded}
                 >
-                  {syncingId === listing.id ? <Loader2 size={16} className="spin" /> : <RefreshCw size={16} />}
-                  {syncingId === listing.id ? "Syncing…" : "Sync now"}
+                  <span className={`apartment-group-chevron${isExpanded ? " expanded" : ""}`}>
+                    <ChevronRight size={16} />
+                  </span>
+                  <strong>{apartment.code}</strong>
+                  <span className="apartment-group-badges">
+                    {apartmentListings.map((l) => (
+                      <span
+                        key={l.id}
+                        className={`channel-badge channel-badge-${l.channel}${l.active ? "" : " channel-badge-inactive"}`}
+                      >
+                        {l.channel}
+                      </span>
+                    ))}
+                  </span>
                 </button>
-              </div>
 
-              {syncErrors[listing.id] && <p className="error">{syncErrors[listing.id]}</p>}
-              {syncResults[listing.id] && <SyncResultSummary result={syncResults[listing.id]} />}
-            </div>
-          ))
+                {isExpanded && (
+                  <div className="apartment-group-body">
+                    {apartmentListings.map((listing) => (
+                      <div key={listing.id} className="channel-listing-row">
+                        <div className="row-between">
+                          <div>
+                            <span className={`channel-badge channel-badge-${listing.channel}`}>
+                              {listing.channel}
+                            </span>{" "}
+                            <span className={`pill ${listing.active ? "pill-active" : "pill-cancelled"}`}>
+                              {listing.active ? "ACTIVE" : "INACTIVE"}
+                            </span>
+                          </div>
+                          <button className="link-button" onClick={() => toggleListingActive(listing)}>
+                            {listing.active ? "Deactivate" : "Activate"}
+                          </button>
+                        </div>
+
+                        <div className="form-grid">
+                          <label>
+                            Feed URL
+                            <input
+                              type="text"
+                              value={draftFor(listing.id, listing.feed_url)}
+                              onChange={(e) =>
+                                setFeedUrlDrafts((prev) => ({ ...prev, [listing.id]: e.target.value }))
+                              }
+                            />
+                          </label>
+                          <button className="secondary" onClick={() => saveListingUrl(listing)}>
+                            <Save size={15} />
+                            Save URL
+                          </button>
+                          <button
+                            className="primary"
+                            disabled={!listing.feed_url || syncingId === listing.id}
+                            onClick={() => runListingSync(listing)}
+                          >
+                            {syncingId === listing.id ? (
+                              <Loader2 size={16} className="spin" />
+                            ) : (
+                              <RefreshCw size={16} />
+                            )}
+                            {syncingId === listing.id ? "Syncing…" : "Sync now"}
+                          </button>
+                        </div>
+
+                        {syncErrors[listing.id] && <p className="error">{syncErrors[listing.id]}</p>}
+                        {syncResults[listing.id] && <SyncResultSummary result={syncResults[listing.id]} />}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })
         )}
       </section>
 

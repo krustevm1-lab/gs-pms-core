@@ -796,6 +796,66 @@ tr.muted td {
   border-bottom: none;
 }
 
+/* Apartment group header (Calendar Feeds): click to reveal every channel
+   listing for that apartment together, instead of one flat row per
+   apartment+channel pair. */
+.apartment-group-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  background: none;
+  border: none;
+  padding: 4px 0;
+  cursor: pointer;
+  text-align: left;
+  color: var(--ink-primary);
+  font-size: 14px;
+  border-radius: 6px;
+}
+
+.apartment-group-toggle:hover {
+  background: var(--hover-tint);
+}
+
+.apartment-group-chevron {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--ink-muted);
+  transition: transform 0.15s ease;
+}
+
+.apartment-group-chevron.expanded {
+  transform: rotate(90deg);
+}
+
+.apartment-group-badges {
+  display: flex;
+  gap: 6px;
+}
+
+.channel-badge-inactive {
+  opacity: 0.5;
+}
+
+.apartment-group-body {
+  margin-top: 10px;
+  padding-left: 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.channel-listing-row {
+  padding-top: 10px;
+  border-top: 1px solid var(--gridline);
+}
+
+.channel-listing-row:first-child {
+  padding-top: 0;
+  border-top: none;
+}
+
 .sync-result {
   color: var(--ink-secondary);
   font-size: 13px;

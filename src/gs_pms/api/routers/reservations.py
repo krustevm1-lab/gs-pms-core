@@ -10,6 +10,7 @@ from gs_pms.audit import record_audit_event
 from gs_pms.availability import ReservationConflictError, cancel_reservation, create_reservation
 from gs_pms.domain.enums import AuditAction, ReservationStatus
 from gs_pms.domain.models import Reservation, User
+from gs_pms.guests import get_or_create_guest
 
 router = APIRouter(prefix="/reservations", tags=["reservations"])
 
@@ -25,6 +26,7 @@ def reservation_to_out(reservation: Reservation) -> ReservationOut:
         check_out=reservation.check_out,
         status=reservation.status,
         negotiated_by=reservation.negotiated_by,
+        guest_name=reservation.guest.full_name if reservation.guest else None,
         notes=reservation.notes,
         price=reservation.price,
         commission=reservation.commission,
@@ -43,7 +45,9 @@ def list_reservations(
     to_date: datetime.date | None = None,
     session: Session = Depends(get_session),
 ) -> list[ReservationOut]:
-    stmt = select(Reservation).options(selectinload(Reservation.apartment))
+    stmt = select(Reservation).options(
+        selectinload(Reservation.apartment), selectinload(Reservation.guest)
+    )
 
     if apartment_id:
         stmt = stmt.where(Reservation.apartment_id == apartment_id)
@@ -67,6 +71,8 @@ def create_reservation_endpoint(
     session: Session = Depends(get_session),
     current_user: User = Depends(get_current_user),
 ) -> ReservationOut:
+    guest_id = get_or_create_guest(session, payload.guest_name).id if payload.guest_name else None
+
     try:
         reservation = create_reservation(
             session,
@@ -76,6 +82,7 @@ def create_reservation_endpoint(
             check_out=payload.check_out,
             external_reservation_id=payload.external_reservation_id,
             negotiated_by=payload.negotiated_by,
+            guest_id=guest_id,
             notes=payload.notes,
             price=payload.price,
             commission=payload.commission,

@@ -829,9 +829,10 @@ tbody tr:hover td {
   background: var(--table-hover);
 }
 
-/* Numeric table columns (dates) read better with tabular figures. */
-td:nth-child(3),
-td:nth-child(4) {
+/* Numeric table columns (dates) read better with tabular figures. Explicit
+   class rather than nth-child - column position drifts as tables gain new
+   columns (nth-child silently re-targets the wrong cell when that happens). */
+.date-col {
   font-variant-numeric: tabular-nums;
 }
 
@@ -1279,7 +1280,7 @@ a:has(> .stat-card) {
   border: 1px solid var(--gridline);
   padding: 4px;
   text-align: center;
-  min-width: 40px;
+  min-width: 92px;
   color: var(--ink-secondary);
 }
 
@@ -1315,6 +1316,8 @@ a:has(> .stat-card) {
 .calendar-date-col {
   position: sticky;
   left: 0;
+  min-width: 64px;
+  width: 64px;
   background: var(--calendar-date-col-bg);
   text-align: left !important;
   padding-left: 8px !important;
@@ -1342,12 +1345,16 @@ a:has(> .stat-card) {
 .occupancy-block {
   width: 100%;
   height: 24px;
+  padding: 0 6px;
   border: none;
   border-radius: 4px;
   cursor: pointer;
   font-weight: 700;
   font-size: 11px;
   color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   transition: filter 0.1s ease;
 }
 

@@ -144,6 +144,7 @@ class Reservation(Base):
     )
 
     apartment: Mapped[Apartment] = relationship(back_populates="reservations")
+    guest: Mapped[Guest | None] = relationship()
 
     def __repr__(self) -> str:  # pragma: no cover
         return (

@@ -41,6 +41,7 @@ class ReservationOut(BaseModel):
     check_out: datetime.date
     status: ReservationStatus
     negotiated_by: str | None
+    guest_name: str | None
     notes: str | None
     price: decimal.Decimal | None
     commission: decimal.Decimal | None
@@ -57,6 +58,7 @@ class ReservationCreateIn(BaseModel):
     check_out: datetime.date
     external_reservation_id: str | None = None
     negotiated_by: str | None = None
+    guest_name: str | None = None
     notes: str | None = None
     price: decimal.Decimal | None = None
     commission: decimal.Decimal | None = None

@@ -87,6 +87,44 @@ def test_create_and_list_reservation(client: TestClient):
     assert len(list_response.json()) == 1
 
 
+def test_create_reservation_with_guest_name(client: TestClient):
+    apartment_id = _apartment_id(client, "A5")
+
+    response = client.post(
+        "/reservations",
+        json={
+            "apartment_id": apartment_id,
+            "channel": "DIRECT",
+            "check_in": "2026-09-10",
+            "check_out": "2026-09-15",
+            "guest_name": "Jane Doe",
+        },
+    )
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["guest_name"] == "Jane Doe"
+
+    listed = client.get("/reservations", params={"apartment_id": apartment_id}).json()
+    assert listed[0]["guest_name"] == "Jane Doe"
+
+
+def test_reservation_without_guest_name_returns_null(client: TestClient):
+    apartment_id = _apartment_id(client, "A61")
+
+    response = client.post(
+        "/reservations",
+        json={
+            "apartment_id": apartment_id,
+            "channel": "DIRECT",
+            "check_in": "2026-09-10",
+            "check_out": "2026-09-15",
+        },
+    )
+
+    assert response.json()["guest_name"] is None
+
+
 def test_create_reservation_with_price_commission(client: TestClient):
     apartment_id = _apartment_id(client, "A5")
 

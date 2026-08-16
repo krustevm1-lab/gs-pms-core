@@ -40,7 +40,7 @@ def build_dashboard_summary(
     active_stmt = (
         select(Reservation)
         .where(Reservation.status == ReservationStatus.ACTIVE)
-        .options(selectinload(Reservation.apartment))
+        .options(selectinload(Reservation.apartment), selectinload(Reservation.guest))
     )
     active_reservations = session.execute(active_stmt).scalars().all()
 

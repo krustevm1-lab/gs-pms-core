@@ -191,9 +191,9 @@ export default function Calendar() {
                           <button
                             className={`occupancy-block legend-${reservation.channel}`}
                             onClick={() => setSelected(reservation)}
-                            title={`${reservation.channel} · ${reservation.check_in} → ${reservation.check_out}`}
+                            title={`${reservation.guest_name ?? reservation.channel} · ${reservation.check_in} → ${reservation.check_out}`}
                           >
-                            {reservation.channel[0]}
+                            {reservation.guest_name ?? reservation.channel[0]}
                           </button>
                         )}
                       </td>
@@ -212,9 +212,11 @@ export default function Calendar() {
             <button className="modal-close" onClick={() => setSelected(null)}>
               ×
             </button>
-            <h2>{selected.apartment_code}</h2>
+            <h2>{selected.guest_name ?? selected.apartment_code}</h2>
             <p className={`channel-badge channel-badge-${selected.channel}`}>{selected.channel}</p>
             <dl className="details-list">
+              <dt>Apartment</dt>
+              <dd>{selected.apartment_code}</dd>
               <dt>Check-in</dt>
               <dd>{selected.check_in}</dd>
               <dt>Check-out</dt>

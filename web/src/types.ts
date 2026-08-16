@@ -38,6 +38,7 @@ export type Reservation = {
   check_out: string;
   status: ReservationStatus;
   negotiated_by: string | null;
+  guest_name: string | null;
   notes: string | null;
   // Decimal fields serialize as strings (precision-safe), not JSON numbers.
   price: string | null;
@@ -55,6 +56,7 @@ export type ReservationCreateInput = {
   check_out: string;
   external_reservation_id?: string | null;
   negotiated_by?: string | null;
+  guest_name?: string | null;
   notes?: string | null;
   price?: number | null;
   commission?: number | null;

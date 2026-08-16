@@ -22,6 +22,7 @@ export default function Reservations() {
     channel: "DIRECT" as Channel,
     check_in: "",
     check_out: "",
+    guest_name: "",
     negotiated_by: "",
     notes: "",
     price: "",
@@ -61,13 +62,22 @@ export default function Reservations() {
         channel: form.channel,
         check_in: form.check_in,
         check_out: form.check_out,
+        guest_name: form.guest_name || null,
         negotiated_by: form.negotiated_by || null,
         notes: form.notes || null,
         price: form.price ? Number(form.price) : null,
         commission: form.commission ? Number(form.commission) : null,
         currency: form.currency || null,
       });
-      setForm((f) => ({ ...f, check_in: "", check_out: "", notes: "", price: "", commission: "" }));
+      setForm((f) => ({
+        ...f,
+        check_in: "",
+        check_out: "",
+        guest_name: "",
+        notes: "",
+        price: "",
+        commission: "",
+      }));
       refresh(filterApartmentId);
       showToast("Reservation created.");
     } catch (err) {
@@ -139,6 +149,16 @@ export default function Reservations() {
               value={form.check_out}
               onChange={(e) => setForm({ ...form, check_out: e.target.value })}
               required
+            />
+          </label>
+
+          <label>
+            Guest name
+            <input
+              type="text"
+              value={form.guest_name}
+              onChange={(e) => setForm({ ...form, guest_name: e.target.value })}
+              placeholder="Optional"
             />
           </label>
 
@@ -232,6 +252,7 @@ export default function Reservations() {
               <tr>
                 <th>Apartment</th>
                 <th>Channel</th>
+                <th>Guest</th>
                 <th>Check-in</th>
                 <th>Check-out</th>
                 <th>Status</th>
@@ -248,8 +269,9 @@ export default function Reservations() {
                   <td>
                     <span className={`channel-badge channel-badge-${r.channel}`}>{r.channel}</span>
                   </td>
-                  <td>{r.check_in}</td>
-                  <td>{r.check_out}</td>
+                  <td>{r.guest_name ?? "—"}</td>
+                  <td className="date-col">{r.check_in}</td>
+                  <td className="date-col">{r.check_out}</td>
                   <td>
                     <span className={`pill ${r.status === "ACTIVE" ? "pill-active" : "pill-cancelled"}`}>
                       {r.status}

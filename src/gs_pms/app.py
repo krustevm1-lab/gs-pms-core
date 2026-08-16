@@ -1,3 +1,4 @@
+import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -35,9 +36,20 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="GS Apartments PMS", lifespan=lifespan)
 
+# The deployed frontend's origin(s) aren't known at code-change time (Vercel
+# assigns the domain on first deploy) - GS_PMS_ALLOWED_ORIGINS lets that be
+# set as a Render env var instead of a code change/redeploy each time it's
+# needed. Comma-separated to allow both a stable production domain and a
+# preview-deploy domain at once.
+_extra_origins = [
+    origin.strip()
+    for origin in os.environ.get("GS_PMS_ALLOWED_ORIGINS", "").split(",")
+    if origin.strip()
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173", *_extra_origins],
     allow_methods=["*"],
     allow_headers=["*"],
     allow_credentials=True,

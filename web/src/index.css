@@ -1059,6 +1059,8 @@ a:has(> .stat-card) {
   border-radius: 6px;
   width: 28px;
   height: 28px;
+  padding: 0;
+  justify-content: center;
   cursor: pointer;
   font-size: 14px;
   color: var(--ink-secondary);

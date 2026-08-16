@@ -221,6 +221,7 @@ body {
 .avatar {
   border-radius: 50%;
   object-fit: cover;
+  object-position: 50% 20%;
   flex-shrink: 0;
 }
 

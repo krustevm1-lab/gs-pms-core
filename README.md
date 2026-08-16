@@ -128,9 +128,10 @@ to `SharedInventoryGroup`) — exactly the failure mode this exists to prevent.
   cookie carries the user id; `require_auth` (used for router-level protection) stays DB-free,
   verifying only the signature/expiry, while `get_current_user` (used by the handful of endpoints
   that write audit entries) resolves the actual `User` row. Every route except `/health` and
-  `/auth/*` requires a valid session. Avatars are static frontend assets keyed by username (same
-  pattern as the app logo) with an initials fallback — no upload feature, by design, until there's
-  an actual reason for one.
+  `/auth/*` requires a valid session. Avatars are static frontend assets keyed by username in
+  `web/src/Avatar.tsx` (same pattern as the app logo, real photos for both accounts) with an
+  initials fallback for any account without one — no upload feature, by design, until there's an
+  actual reason for one.
 - `src/gs_pms/api/routers/channel_listings.py`, `shared_groups.py` — CRUD for feed configuration
   (`ChannelListing.feed_url`/`active` per apartment, and the same on `SharedInventoryGroup`) plus a
   `/sync` action per listing/group that fetches the feed right now and runs it through the existing
@@ -203,7 +204,5 @@ npm run dev
 - 12 real Airbnb-only bookings are currently sitting in the KAMM Review queue (none matched an
   existing reservation by exact dates yet) — waiting on apartment assignment, or on the matching AMM
   Booking reservation to sync in first.
-- Manager/Admin avatars are still the initials fallback — real photos will drop into
-  `web/src/Avatar.tsx`'s `AVATAR_IMAGES` map the same way the app logo did, whenever they're ready.
 - Only two accounts exist (Manager, Admin); no broader roles/permissions system yet — both currently
   have identical access, `role` on `User` is identity-only for now.

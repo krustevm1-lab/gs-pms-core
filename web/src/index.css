@@ -313,7 +313,7 @@ body {
   height: 100%;
   object-fit: cover;
   z-index: 0;
-  filter: saturate(0.5) brightness(0.45) contrast(1.05);
+  filter: saturate(0.65) brightness(0.7) contrast(1.05);
 }
 
 .login-scrim {
@@ -323,7 +323,7 @@ body {
   background:
     radial-gradient(circle at 78% 18%, color-mix(in srgb, var(--login-motif) 28%, transparent), transparent 45%),
     radial-gradient(circle at 15% 85%, color-mix(in srgb, var(--brand) 35%, transparent), transparent 50%),
-    linear-gradient(180deg, color-mix(in srgb, var(--brand-ink) 78%, transparent) 0%, color-mix(in srgb, var(--brand-ink) 92%, transparent) 100%);
+    linear-gradient(180deg, color-mix(in srgb, var(--brand-ink) 55%, transparent) 0%, color-mix(in srgb, var(--brand-ink) 78%, transparent) 100%);
 }
 
 /* Decorative backdrop echoing the brand mark's own motif - see

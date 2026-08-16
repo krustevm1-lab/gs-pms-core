@@ -5,9 +5,14 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from gs_pms.api.deps import get_current_user, get_session
-from gs_pms.api.schemas import ReservationCreateIn, ReservationOut
+from gs_pms.api.schemas import ReservationCreateIn, ReservationOut, ReservationUpdateIn
 from gs_pms.audit import record_audit_event
-from gs_pms.availability import ReservationConflictError, cancel_reservation, create_reservation
+from gs_pms.availability import (
+    ReservationConflictError,
+    cancel_reservation,
+    create_reservation,
+    update_reservation_guest,
+)
 from gs_pms.domain.enums import AuditAction, ReservationStatus
 from gs_pms.domain.models import Reservation, User
 from gs_pms.guests import get_or_create_guest
@@ -112,6 +117,42 @@ def create_reservation_endpoint(
         after_state=f"status={reservation.status.value}",
         actor=current_user.display_name,
     )
+    session.commit()
+
+    return reservation_to_out(reservation)
+
+
+@router.patch("/{reservation_id}", response_model=ReservationOut)
+def update_reservation_endpoint(
+    reservation_id: str,
+    payload: ReservationUpdateIn,
+    session: Session = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+) -> ReservationOut:
+    reservation = session.get(Reservation, reservation_id)
+
+    if reservation is None:
+        raise HTTPException(status_code=404, detail="Reservation not found.")
+
+    before_guest = reservation.guest.full_name if reservation.guest else None
+    update_reservation_guest(session, reservation, payload.guest_name)
+    after_guest = reservation.guest.full_name if reservation.guest else None
+
+    if before_guest != after_guest:
+        record_audit_event(
+            session,
+            action=AuditAction.RESERVATION_UPDATED,
+            entity_type="Reservation",
+            entity_id=reservation.id,
+            summary=(
+                f"Updated guest on {reservation.channel.value} reservation for "
+                f"{reservation.apartment.code} ({reservation.check_in} -> {reservation.check_out})."
+            ),
+            before_state=f"guest={before_guest or '—'}",
+            after_state=f"guest={after_guest or '—'}",
+            actor=current_user.display_name,
+        )
+
     session.commit()
 
     return reservation_to_out(reservation)

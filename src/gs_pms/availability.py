@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from gs_pms.domain.enums import Channel, ReservationStatus, SyncAction
 from gs_pms.domain.models import Reservation
+from gs_pms.guests import get_or_create_guest
 
 
 class ReservationConflictError(Exception):
@@ -124,6 +125,30 @@ def cancel_reservation(session: Session, reservation: Reservation, *, reason: st
         reservation.notes = f"{reservation.notes}\n{reason}" if reservation.notes else reason
 
     session.flush()
+
+    return reservation
+
+
+def update_reservation_guest(
+    session: Session, reservation: Reservation, guest_name: str | None
+) -> Reservation:
+    """Attaches/changes/clears who a reservation is for, after the fact.
+
+    Most Booking/iCal-synced reservations arrive with no guest name at all
+    (the feed never carries one) - this is how an operator fills one in
+    once they actually know who's staying, e.g. from the Booking extranet.
+    A blank/whitespace-only name clears the guest rather than creating one
+    named "".
+    """
+    guest_name = (guest_name or "").strip()
+    reservation.guest_id = get_or_create_guest(session, guest_name).id if guest_name else None
+
+    session.flush()
+    # The relationship attribute is cached independently of the FK scalar -
+    # if .guest was already read once on this instance (the caller typically
+    # reads it for a before/after audit comparison), assigning guest_id alone
+    # leaves that cached value stale. Expire it so the next access re-queries.
+    session.expire(reservation, ["guest"])
 
     return reservation
 

@@ -1,6 +1,13 @@
-import { Plus, X } from "lucide-react";
+import { Check, Pencil, Plus, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { ApiError, cancelReservation, createReservation, getApartments, getReservations } from "../api";
+import {
+  ApiError,
+  cancelReservation,
+  createReservation,
+  getApartments,
+  getReservations,
+  updateReservationGuest,
+} from "../api";
 import { SkeletonRows } from "../Skeleton";
 import { useToast } from "../toast";
 import type { Apartment, Channel, Reservation } from "../types";
@@ -16,6 +23,9 @@ export default function Reservations() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [formError, setFormError] = useState("");
+  const [editingGuestId, setEditingGuestId] = useState<string | null>(null);
+  const [guestEditDraft, setGuestEditDraft] = useState("");
+  const [savingGuestId, setSavingGuestId] = useState<string | null>(null);
 
   const [form, setForm] = useState({
     apartment_id: "",
@@ -96,6 +106,25 @@ export default function Reservations() {
     await cancelReservation(id);
     refresh(filterApartmentId);
     showToast("Reservation cancelled.");
+  }
+
+  function startEditingGuest(r: Reservation) {
+    setEditingGuestId(r.id);
+    setGuestEditDraft(r.guest_name ?? "");
+  }
+
+  async function saveGuestEdit(id: string) {
+    setSavingGuestId(id);
+    try {
+      const updated = await updateReservationGuest(id, guestEditDraft.trim() || null);
+      setReservations((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
+      setEditingGuestId(null);
+      showToast("Guest name updated.");
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Could not update guest name.", "error");
+    } finally {
+      setSavingGuestId(null);
+    }
   }
 
   return (
@@ -269,7 +298,39 @@ export default function Reservations() {
                   <td>
                     <span className={`channel-badge channel-badge-${r.channel}`}>{r.channel}</span>
                   </td>
-                  <td>{r.guest_name ?? "—"}</td>
+                  <td>
+                    {editingGuestId === r.id ? (
+                      <div className="inline-edit-row">
+                        <input
+                          type="text"
+                          value={guestEditDraft}
+                          onChange={(e) => setGuestEditDraft(e.target.value)}
+                          onKeyDown={(e) => e.key === "Escape" && setEditingGuestId(null)}
+                          autoFocus
+                        />
+                        <button
+                          className="icon-button"
+                          onClick={() => saveGuestEdit(r.id)}
+                          disabled={savingGuestId === r.id}
+                          aria-label="Save"
+                        >
+                          <Check size={13} />
+                        </button>
+                        <button
+                          className="icon-button"
+                          onClick={() => setEditingGuestId(null)}
+                          aria-label="Cancel edit"
+                        >
+                          <X size={13} />
+                        </button>
+                      </div>
+                    ) : (
+                      <button className="cell-edit-trigger" onClick={() => startEditingGuest(r)}>
+                        {r.guest_name ?? "—"}
+                        <Pencil size={12} />
+                      </button>
+                    )}
+                  </td>
                   <td className="date-col">{r.check_in}</td>
                   <td className="date-col">{r.check_out}</td>
                   <td>

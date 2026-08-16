@@ -125,6 +125,77 @@ def test_reservation_without_guest_name_returns_null(client: TestClient):
     assert response.json()["guest_name"] is None
 
 
+def test_update_reservation_sets_guest_name_after_creation(client: TestClient):
+    apartment_id = _apartment_id(client, "A5")
+
+    created = client.post(
+        "/reservations",
+        json={
+            "apartment_id": apartment_id,
+            "channel": "BOOKING",
+            "check_in": "2026-09-10",
+            "check_out": "2026-09-15",
+        },
+    ).json()
+    assert created["guest_name"] is None
+
+    response = client.patch(
+        f"/reservations/{created['id']}", json={"guest_name": "Late-Known Guest"}
+    )
+
+    assert response.status_code == 200
+    assert response.json()["guest_name"] == "Late-Known Guest"
+
+    listed = client.get("/reservations", params={"apartment_id": apartment_id}).json()
+    assert listed[0]["guest_name"] == "Late-Known Guest"
+
+
+def test_update_reservation_can_clear_guest_name(client: TestClient):
+    apartment_id = _apartment_id(client, "A5")
+
+    created = client.post(
+        "/reservations",
+        json={
+            "apartment_id": apartment_id,
+            "channel": "DIRECT",
+            "check_in": "2026-09-10",
+            "check_out": "2026-09-15",
+            "guest_name": "Someone",
+        },
+    ).json()
+
+    response = client.patch(f"/reservations/{created['id']}", json={"guest_name": ""})
+
+    assert response.json()["guest_name"] is None
+
+
+def test_update_reservation_writes_audit_entry(client: TestClient):
+    apartment_id = _apartment_id(client, "A5")
+
+    created = client.post(
+        "/reservations",
+        json={
+            "apartment_id": apartment_id,
+            "channel": "BOOKING",
+            "check_in": "2026-09-10",
+            "check_out": "2026-09-15",
+        },
+    ).json()
+
+    client.patch(f"/reservations/{created['id']}", json={"guest_name": "Audited Guest"})
+
+    entries = client.get("/audit").json()
+    entry = next(e for e in entries if e["action"] == "RESERVATION_UPDATED")
+
+    assert "guest=Audited Guest" in entry["after_state"]
+
+
+def test_update_nonexistent_reservation_returns_404(client: TestClient):
+    response = client.patch("/reservations/does-not-exist", json={"guest_name": "X"})
+
+    assert response.status_code == 404
+
+
 def test_create_reservation_with_price_commission(client: TestClient):
     apartment_id = _apartment_id(client, "A5")
 

@@ -65,6 +65,10 @@ class ReservationCreateIn(BaseModel):
     currency: str | None = None
 
 
+class ReservationUpdateIn(BaseModel):
+    guest_name: str | None = None
+
+
 class ReservationConflictOut(BaseModel):
     detail: str
     conflicting_reservation_ids: list[str]

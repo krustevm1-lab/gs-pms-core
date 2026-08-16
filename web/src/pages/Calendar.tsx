@@ -1,6 +1,7 @@
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2, Save } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { getApartments, getReservations } from "../api";
+import { getApartments, getReservations, updateReservationGuest } from "../api";
+import { useToast } from "../toast";
 import type { Apartment, Reservation } from "../types";
 
 const WEEKDAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -46,6 +47,7 @@ function daysInMonth(monthKey: string): { date: string; day: number; weekday: st
 }
 
 export default function Calendar() {
+  const showToast = useToast();
   const [monthKey, setMonthKey] = useState(monthKeyToday());
   const [apartments, setApartments] = useState<Apartment[]>([]);
   const [reservations, setReservations] = useState<Reservation[]>([]);
@@ -53,6 +55,8 @@ export default function Calendar() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [selected, setSelected] = useState<Reservation | null>(null);
+  const [guestDraft, setGuestDraft] = useState("");
+  const [savingGuest, setSavingGuest] = useState(false);
 
   useEffect(() => {
     getApartments().then(setApartments);
@@ -70,6 +74,25 @@ export default function Calendar() {
       .catch((err) => setError(err instanceof Error ? err.message : "Failed to load calendar."))
       .finally(() => setLoading(false));
   }, [monthKey]);
+
+  useEffect(() => {
+    setGuestDraft(selected?.guest_name ?? "");
+  }, [selected]);
+
+  async function handleSaveGuest() {
+    if (!selected) return;
+    setSavingGuest(true);
+    try {
+      const updated = await updateReservationGuest(selected.id, guestDraft.trim() || null);
+      setSelected(updated);
+      setReservations((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
+      showToast("Guest name updated.");
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Could not update guest name.", "error");
+    } finally {
+      setSavingGuest(false);
+    }
+  }
 
   const days = useMemo(() => daysInMonth(monthKey), [monthKey]);
 
@@ -226,6 +249,26 @@ export default function Calendar() {
               <dt>Notes</dt>
               <dd>{selected.notes ?? "—"}</dd>
             </dl>
+
+            <label className="modal-guest-edit">
+              Guest name
+              <div className="inline-edit-row">
+                <input
+                  type="text"
+                  value={guestDraft}
+                  onChange={(e) => setGuestDraft(e.target.value)}
+                  placeholder="Unknown"
+                />
+                <button
+                  className="secondary"
+                  onClick={handleSaveGuest}
+                  disabled={savingGuest || guestDraft.trim() === (selected.guest_name ?? "")}
+                >
+                  {savingGuest ? <Loader2 size={15} className="spin" /> : <Save size={15} />}
+                  Save
+                </button>
+              </div>
+            </label>
           </div>
         </div>
       )}

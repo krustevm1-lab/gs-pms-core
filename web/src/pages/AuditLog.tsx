@@ -35,7 +35,6 @@ export default function AuditLog() {
       <h1>Audit log</h1>
       <p className="subtitle">
         Every manual reservation, cancellation, and queue resolution — append-only, never edited.
-        Not yet tied to a specific person: today there's one shared login, not individual accounts.
       </p>
 
       <section className="card">
@@ -54,6 +53,7 @@ export default function AuditLog() {
             <thead>
               <tr>
                 <th>When</th>
+                <th>Who</th>
                 <th>Action</th>
                 <th>Entity</th>
                 <th>Summary</th>
@@ -64,6 +64,7 @@ export default function AuditLog() {
               {entries.map((entry) => (
                 <tr key={entry.id}>
                   <td>{new Date(entry.created_at).toLocaleString()}</td>
+                  <td>{entry.actor ?? "—"}</td>
                   <td>
                     <span className={`pill ${ACTION_PILL[entry.action]}`}>{actionLabel(entry.action)}</span>
                   </td>

@@ -4,12 +4,12 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
-from gs_pms.api.deps import get_session
+from gs_pms.api.deps import get_current_user, get_session
 from gs_pms.api.schemas import ReservationCreateIn, ReservationOut
 from gs_pms.audit import record_audit_event
 from gs_pms.availability import ReservationConflictError, cancel_reservation, create_reservation
 from gs_pms.domain.enums import AuditAction, ReservationStatus
-from gs_pms.domain.models import Reservation
+from gs_pms.domain.models import Reservation, User
 
 router = APIRouter(prefix="/reservations", tags=["reservations"])
 
@@ -63,7 +63,9 @@ def list_reservations(
 
 @router.post("", response_model=ReservationOut, status_code=201)
 def create_reservation_endpoint(
-    payload: ReservationCreateIn, session: Session = Depends(get_session)
+    payload: ReservationCreateIn,
+    session: Session = Depends(get_session),
+    current_user: User = Depends(get_current_user),
 ) -> ReservationOut:
     try:
         reservation = create_reservation(
@@ -101,6 +103,7 @@ def create_reservation_endpoint(
             f"{reservation.apartment.code} ({reservation.check_in} -> {reservation.check_out})."
         ),
         after_state=f"status={reservation.status.value}",
+        actor=current_user.display_name,
     )
     session.commit()
 
@@ -109,7 +112,9 @@ def create_reservation_endpoint(
 
 @router.post("/{reservation_id}/cancel", response_model=ReservationOut)
 def cancel_reservation_endpoint(
-    reservation_id: str, session: Session = Depends(get_session)
+    reservation_id: str,
+    session: Session = Depends(get_session),
+    current_user: User = Depends(get_current_user),
 ) -> ReservationOut:
     reservation = session.get(Reservation, reservation_id)
 
@@ -130,6 +135,7 @@ def cancel_reservation_endpoint(
         ),
         before_state=f"status={before_status}",
         after_state=f"status={reservation.status.value}",
+        actor=current_user.display_name,
     )
     session.commit()
 

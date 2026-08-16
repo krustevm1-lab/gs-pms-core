@@ -7,10 +7,13 @@ gs-pms-domain-model.
 
 from __future__ import annotations
 
+import os
+
 from sqlalchemy.orm import Session
 
-from gs_pms.domain.enums import Channel, OwnershipModel
-from gs_pms.domain.models import Apartment, Organization, SharedInventoryGroup
+from gs_pms.api.auth import hash_password
+from gs_pms.domain.enums import Channel, OwnershipModel, UserRole
+from gs_pms.domain.models import Apartment, Organization, SharedInventoryGroup, User
 
 AMM_APARTMENT_CODES = [
     "7065", "C22", "C26", "G2", "G6", "G14", "A2", "A5", "A54", "A61", "A87",
@@ -43,4 +46,38 @@ def seed_portfolio(session: Session) -> None:
     )
 
     session.add(g2_g6_group)
+    session.flush()
+
+
+def seed_users(session: Session) -> None:
+    """Creates the two named accounts (Manager, Admin) from env passwords.
+
+    Idempotent by design (called from init_and_seed_if_empty, gated on the
+    users table being empty) - safe to call once and never again, since it
+    would otherwise reset real accounts back to whatever's in .env.
+    """
+    manager_password = os.environ.get("MANAGER_PASSWORD", "").strip()
+    admin_password = os.environ.get("ADMIN_PASSWORD", "").strip()
+
+    if not manager_password or not admin_password:
+        raise RuntimeError(
+            "MANAGER_PASSWORD and ADMIN_PASSWORD must both be set in .env to seed accounts."
+        )
+
+    session.add_all(
+        [
+            User(
+                username="manager",
+                display_name="Manager",
+                role=UserRole.MANAGER,
+                password_hash=hash_password(manager_password),
+            ),
+            User(
+                username="admin",
+                display_name="Admin",
+                role=UserRole.ADMIN,
+                password_hash=hash_password(admin_password),
+            ),
+        ]
+    )
     session.flush()

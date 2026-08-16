@@ -2,6 +2,19 @@ export type OwnershipModel = "MANAGED_FOR_OWNER" | "CO_OWNED";
 export type Channel = "BOOKING" | "AIRBNB" | "DIRECT";
 export type ReservationStatus = "ACTIVE" | "CANCELLED";
 export type ImportItemStatus = "PENDING" | "RESOLVED";
+export type UserRole = "MANAGER" | "ADMIN";
+
+export type User = {
+  id: string;
+  username: string;
+  display_name: string;
+  role: UserRole;
+};
+
+export type SessionResult = {
+  authenticated: boolean;
+  user: User | null;
+};
 
 export type Organization = {
   id: string;

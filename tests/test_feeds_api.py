@@ -1,7 +1,8 @@
 import os
 
 os.environ.setdefault("GS_PMS_DATABASE_URL", "sqlite:///./.test_gs_pms.db")
-os.environ.setdefault("APP_PASSWORD", "test-password")
+os.environ.setdefault("MANAGER_PASSWORD", "test-password")
+os.environ.setdefault("ADMIN_PASSWORD", "test-password")
 os.environ.setdefault("SESSION_SECRET", "test-secret-not-for-production")
 
 import pytest
@@ -13,7 +14,7 @@ from gs_pms.api.deps import get_session
 from gs_pms.app import app
 from gs_pms.db import init_db, make_session_factory
 from gs_pms.domain.models import SharedInventoryGroup
-from gs_pms.seed import seed_portfolio
+from gs_pms.seed import seed_portfolio, seed_users
 
 ICS_ONE_EVENT = """BEGIN:VCALENDAR
 VERSION:2.0
@@ -40,6 +41,7 @@ def client():
 
     with factory() as session:
         seed_portfolio(session)
+        seed_users(session)
         session.commit()
 
     def override_get_session():
@@ -49,7 +51,7 @@ def client():
     app.dependency_overrides[get_session] = override_get_session
 
     with TestClient(app) as test_client:
-        test_client.post("/auth/login", json={"password": "test-password"})
+        test_client.post("/auth/login", json={"username": "admin", "password": "test-password"})
         yield test_client
 
     app.dependency_overrides.clear()

@@ -2,14 +2,14 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from gs_pms.api.deps import get_session
+from gs_pms.api.deps import get_current_user, get_session
 from gs_pms.api.schemas import (
     ResolveSharedQueueIn,
     SharedApartmentOptionOut,
     SharedQueueItemOut,
     SharedResolveOut,
 )
-from gs_pms.domain.models import SharedInventoryGroup, SharedQueueItem
+from gs_pms.domain.models import SharedInventoryGroup, SharedQueueItem, User
 from gs_pms.shared_inventory import (
     SharedAssignmentBlockedError,
     evaluate_shared_assignment,
@@ -64,7 +64,10 @@ def list_shared_queue(session: Session = Depends(get_session)) -> list[SharedQue
 
 @router.post("/{item_id}/resolve", response_model=SharedResolveOut)
 def resolve_shared_queue_endpoint(
-    item_id: str, payload: ResolveSharedQueueIn, session: Session = Depends(get_session)
+    item_id: str,
+    payload: ResolveSharedQueueIn,
+    session: Session = Depends(get_session),
+    current_user: User = Depends(get_current_user),
 ) -> SharedResolveOut:
     item = session.get(SharedQueueItem, item_id)
 
@@ -75,7 +78,12 @@ def resolve_shared_queue_endpoint(
 
     try:
         reservation, decision = resolve_shared_queue_item(
-            session, item, group, apartment_id=payload.apartment_id, note=payload.note
+            session,
+            item,
+            group,
+            apartment_id=payload.apartment_id,
+            note=payload.note,
+            actor=current_user.display_name,
         )
         session.commit()
     except SharedAssignmentBlockedError as exc:

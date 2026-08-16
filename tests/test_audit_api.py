@@ -1,7 +1,8 @@
 import os
 
 os.environ.setdefault("GS_PMS_DATABASE_URL", "sqlite:///./.test_gs_pms.db")
-os.environ.setdefault("APP_PASSWORD", "test-password")
+os.environ.setdefault("MANAGER_PASSWORD", "test-password")
+os.environ.setdefault("ADMIN_PASSWORD", "test-password")
 os.environ.setdefault("SESSION_SECRET", "test-secret-not-for-production")
 
 import pytest
@@ -12,7 +13,7 @@ from sqlalchemy.pool import StaticPool
 from gs_pms.api.deps import get_session
 from gs_pms.app import app
 from gs_pms.db import init_db, make_session_factory
-from gs_pms.seed import seed_portfolio
+from gs_pms.seed import seed_portfolio, seed_users
 
 
 @pytest.fixture()
@@ -27,6 +28,7 @@ def client():
 
     with factory() as session:
         seed_portfolio(session)
+        seed_users(session)
         session.commit()
 
     def override_get_session():
@@ -36,7 +38,7 @@ def client():
     app.dependency_overrides[get_session] = override_get_session
 
     with TestClient(app) as test_client:
-        test_client.post("/auth/login", json={"password": "test-password"})
+        test_client.post("/auth/login", json={"username": "admin", "password": "test-password"})
         yield test_client
 
     app.dependency_overrides.clear()
@@ -66,6 +68,27 @@ def test_creating_a_reservation_writes_an_audit_entry(client: TestClient):
     assert entries[0]["action"] == "RESERVATION_CREATED"
     assert entries[0]["entity_type"] == "Reservation"
     assert "A5" in entries[0]["summary"]
+    assert entries[0]["actor"] == "Admin"
+
+
+def test_audit_entry_records_which_account_took_the_action(client: TestClient):
+    client.post("/auth/logout")
+    client.post("/auth/login", json={"username": "manager", "password": "test-password"})
+
+    apartment_id = _apartment_id(client, "A5")
+    client.post(
+        "/reservations",
+        json={
+            "apartment_id": apartment_id,
+            "channel": "DIRECT",
+            "check_in": "2026-09-10",
+            "check_out": "2026-09-15",
+        },
+    )
+
+    entries = client.get("/audit").json()
+
+    assert entries[0]["actor"] == "Manager"
 
 
 def test_cancelling_a_reservation_writes_an_audit_entry_with_before_after(client: TestClient):

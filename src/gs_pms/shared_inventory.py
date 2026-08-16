@@ -74,6 +74,7 @@ def resolve_shared_queue_item(
     *,
     apartment_id: str | None = None,
     note: str | None = None,
+    actor: str | None = None,
 ) -> tuple[Reservation, SharedDecision]:
     """Commit a shared queue item to exactly one physical reservation.
 
@@ -141,6 +142,7 @@ def resolve_shared_queue_item(
             f"{queue_item.check_out})."
         ),
         after_state=f"decision={evaluation.decision.value}, apartment={target.code}",
+        actor=actor,
     )
 
     session.flush()

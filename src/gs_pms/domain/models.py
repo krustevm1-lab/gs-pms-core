@@ -29,6 +29,7 @@ from gs_pms.domain.enums import (
     OwnershipModel,
     ReservationStatus,
     SharedDecision,
+    UserRole,
 )
 
 
@@ -250,10 +251,11 @@ class UnmatchedImportItem(Base):
 class AuditLogEntry(Base):
     """An immutable record of a manual override or state-changing decision.
 
-    Never updated or deleted after creation. `actor` is a placeholder until
-    real user accounts exist (currently one shared password has no per-person
-    identity) - still worth recording the "what happened, when, before/after"
-    even before "who" can be more specific than "an authenticated session".
+    Never updated or deleted after creation. `actor` stores the acting
+    User's display_name at the time of the action (a plain string snapshot,
+    not a foreign key) - so the log still reads correctly even if a user is
+    later renamed or removed; the audit trail is a historical record, not a
+    live join.
     """
 
     __tablename__ = "audit_log_entries"
@@ -273,5 +275,25 @@ class AuditLogEntry(Base):
     after_state: Mapped[str | None] = mapped_column(String, nullable=True)
 
     actor: Mapped[str | None] = mapped_column(String, nullable=True)
+
+    created_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+
+class User(Base):
+    """A named account (currently Manager and Admin - see seed_users).
+
+    password_hash is bcrypt, never the plaintext. There's deliberately no
+    avatar column: avatar images are static frontend assets keyed by
+    username (same pattern as the app's own logo), not an upload feature -
+    nothing here needed a file-storage layer to ship the first version.
+    """
+
+    __tablename__ = "users"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=_uuid)
+    username: Mapped[str] = mapped_column(String, unique=True)
+    display_name: Mapped[str] = mapped_column(String)
+    password_hash: Mapped[str] = mapped_column(String)
+    role: Mapped[UserRole] = mapped_column(Enum(UserRole))
 
     created_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)

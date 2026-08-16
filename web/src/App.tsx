@@ -15,6 +15,7 @@ import { useEffect, useState } from "react";
 import { NavLink, Route, Routes } from "react-router-dom";
 import logo from "./assets/logo.png";
 import { getSession, logout } from "./api";
+import { Avatar } from "./Avatar";
 import Apartments from "./pages/Apartments";
 import AuditLog from "./pages/AuditLog";
 import Calendar from "./pages/Calendar";
@@ -25,28 +26,29 @@ import Login from "./pages/Login";
 import Reservations from "./pages/Reservations";
 import SharedQueue from "./pages/SharedQueue";
 import { useTheme } from "./theme";
+import type { User } from "./types";
 
 export default function App() {
-  const [authenticated, setAuthenticated] = useState<boolean | null>(null);
+  const [user, setUser] = useState<User | null | undefined>(undefined);
   const { theme, toggle: toggleTheme } = useTheme();
 
   useEffect(() => {
     getSession()
-      .then((s) => setAuthenticated(s.authenticated))
-      .catch(() => setAuthenticated(false));
+      .then((s) => setUser(s.user))
+      .catch(() => setUser(null));
   }, []);
 
   async function handleLogout() {
     await logout();
-    setAuthenticated(false);
+    setUser(null);
   }
 
-  if (authenticated === null) {
+  if (user === undefined) {
     return <p className="loading-screen">Loading…</p>;
   }
 
-  if (!authenticated) {
-    return <Login onSuccess={() => setAuthenticated(true)} theme={theme} onToggleTheme={toggleTheme} />;
+  if (!user) {
+    return <Login onSuccess={setUser} theme={theme} onToggleTheme={toggleTheme} />;
   }
 
   const navLinkClass = ({ isActive }: { isActive: boolean }) =>
@@ -97,6 +99,11 @@ export default function App() {
             Audit Log
           </NavLink>
         </nav>
+
+        <div className="sidebar-user">
+          <Avatar username={user.username} displayName={user.display_name} size={30} />
+          <span className="sidebar-user-name">{user.display_name}</span>
+        </div>
 
         <button
           className="sidebar-signout"

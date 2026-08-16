@@ -2,12 +2,14 @@ from collections.abc import Generator
 
 from alembic import command
 from alembic.config import Config as AlembicConfig
+from fastapi import Depends, HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from gs_pms.api.auth import get_current_user_id
 from gs_pms.db import PROJECT_ROOT, get_database_url, make_engine, make_session_factory
-from gs_pms.domain.models import Organization
-from gs_pms.seed import seed_portfolio
+from gs_pms.domain.models import Organization, User
+from gs_pms.seed import seed_portfolio, seed_users
 
 _DATABASE_URL = get_database_url()
 
@@ -18,6 +20,25 @@ _session_factory = make_session_factory(_engine)
 def get_session() -> Generator[Session, None, None]:
     with _session_factory() as session:
         yield session
+
+
+def get_current_user(request: Request, session: Session = Depends(get_session)) -> User:
+    """Resolves the acting User - used by endpoints that record audit events,
+    where require_auth's DB-free token check isn't enough (we need the
+    actual display_name). A route using this already implies auth is
+    required, so it doesn't need require_auth as a second dependency.
+    """
+    user_id = get_current_user_id(request)
+
+    if user_id is None:
+        raise HTTPException(status_code=401, detail="Authentication required.")
+
+    user = session.get(User, user_id)
+
+    if user is None:
+        raise HTTPException(status_code=401, detail="Authentication required.")
+
+    return user
 
 
 def run_migrations() -> None:
@@ -39,4 +60,14 @@ def init_and_seed_if_empty() -> None:
 
         if not has_data:
             seed_portfolio(session)
+            session.commit()
+
+        # Separate check from the portfolio seed above: the real dev/prod
+        # database already has Organizations from before this feature
+        # existed, so gating user creation on the same "has_data" flag
+        # would mean it never runs there. Users get their own empty check.
+        has_users = session.execute(select(User)).first() is not None
+
+        if not has_users:
+            seed_users(session)
             session.commit()

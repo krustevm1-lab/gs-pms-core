@@ -2,11 +2,11 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from gs_pms.api.deps import get_session
+from gs_pms.api.deps import get_current_user, get_session
 from gs_pms.api.schemas import ResolveUnmatchedImportIn, UnmatchedImportItemOut
 from gs_pms.audit import record_audit_event
 from gs_pms.domain.enums import AuditAction, ImportItemStatus
-from gs_pms.domain.models import Apartment, UnmatchedImportItem
+from gs_pms.domain.models import Apartment, UnmatchedImportItem, User
 from gs_pms.importers.kamm_import import resolve_unmatched_import_item
 
 router = APIRouter(prefix="/kamm/unmatched", tags=["kamm"])
@@ -25,7 +25,10 @@ def list_unmatched(session: Session = Depends(get_session)) -> list[UnmatchedImp
 
 @router.post("/{item_id}/resolve", response_model=UnmatchedImportItemOut)
 def resolve_unmatched(
-    item_id: str, payload: ResolveUnmatchedImportIn, session: Session = Depends(get_session)
+    item_id: str,
+    payload: ResolveUnmatchedImportIn,
+    session: Session = Depends(get_session),
+    current_user: User = Depends(get_current_user),
 ) -> UnmatchedImportItem:
     item = session.get(UnmatchedImportItem, item_id)
 
@@ -59,6 +62,7 @@ def resolve_unmatched(
         ),
         before_state="status=PENDING",
         after_state="status=RESOLVED",
+        actor=current_user.display_name,
     )
     session.commit()
 

@@ -2,7 +2,8 @@ import datetime
 import os
 
 os.environ.setdefault("GS_PMS_DATABASE_URL", "sqlite:///./.test_gs_pms.db")
-os.environ.setdefault("APP_PASSWORD", "test-password")
+os.environ.setdefault("MANAGER_PASSWORD", "test-password")
+os.environ.setdefault("ADMIN_PASSWORD", "test-password")
 os.environ.setdefault("SESSION_SECRET", "test-secret-not-for-production")
 
 import pytest
@@ -16,7 +17,7 @@ from gs_pms.availability import create_reservation
 from gs_pms.db import init_db, make_session_factory
 from gs_pms.domain.enums import Channel
 from gs_pms.domain.models import Apartment, SharedInventoryGroup, SharedQueueItem
-from gs_pms.seed import seed_portfolio
+from gs_pms.seed import seed_portfolio, seed_users
 
 CHECK_IN = datetime.date(2026, 9, 10)
 CHECK_OUT = datetime.date(2026, 9, 15)
@@ -34,6 +35,7 @@ def client():
 
     with factory() as session:
         seed_portfolio(session)
+        seed_users(session)
         session.commit()
 
     def override_get_session():
@@ -43,7 +45,7 @@ def client():
     app.dependency_overrides[get_session] = override_get_session
 
     with TestClient(app) as test_client:
-        test_client.post("/auth/login", json={"password": "test-password"})
+        test_client.post("/auth/login", json={"username": "admin", "password": "test-password"})
         yield test_client
 
     app.dependency_overrides.clear()

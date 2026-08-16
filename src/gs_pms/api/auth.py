@@ -1,7 +1,13 @@
-"""Single shared-password session auth, mirroring gs-pms-frontend's scheme
-(HMAC-signed "expiresAt.signature" cookie) for consistency across the two
-projects. Not a real user/role system yet - just enough that the API and UI
-aren't wide open to anyone on the network.
+"""Per-account session auth: bcrypt-hashed passwords, HMAC-signed session
+cookie carrying the logged-in user's id ("user_id.expires_at.signature").
+
+Two users exist today (see seed.py's seed_users): Manager and Admin, each
+with their own password - real per-person accounts, not the single shared
+password this replaced. require_auth/is_authenticated stay DB-free (they
+only verify the token's signature and expiry) so every protected route
+doesn't pay for a lookup; get_current_user_id (used where the caller needs
+to know *who*, e.g. for the audit log) is the one that resolves to a real
+user id, verified the same way.
 """
 
 from __future__ import annotations
@@ -11,6 +17,7 @@ import hmac
 import os
 import time
 
+import bcrypt
 from fastapi import HTTPException, Request
 
 SESSION_COOKIE_NAME = "gs_pms_session"
@@ -26,8 +33,12 @@ def _required_env(name: str) -> str:
     return value
 
 
-def get_app_password() -> str:
-    return _required_env("APP_PASSWORD")
+def hash_password(plain_password: str) -> str:
+    return bcrypt.hashpw(plain_password.encode(), bcrypt.gensalt()).decode()
+
+
+def verify_password(plain_password: str, password_hash: str) -> bool:
+    return bcrypt.checkpw(plain_password.encode(), password_hash.encode())
 
 
 def _sign(payload: str) -> str:
@@ -35,40 +46,49 @@ def _sign(payload: str) -> str:
     return hmac.new(secret.encode(), payload.encode(), hashlib.sha256).hexdigest()
 
 
-def create_session_token() -> str:
+def create_session_token(user_id: str) -> str:
     expires_at = int(time.time()) + SESSION_DURATION_SECONDS
-    payload = str(expires_at)
+    payload = f"{user_id}.{expires_at}"
     return f"{payload}.{_sign(payload)}"
 
 
-def verify_session_token(token: str) -> bool:
+def _parse_session_token(token: str) -> str | None:
+    """Returns the user_id if the token is validly signed and unexpired, else None."""
     parts = token.split(".")
 
-    if len(parts) != 2:
-        return False
+    if len(parts) != 3:
+        return None
 
-    expires_text, signature = parts
+    user_id, expires_text, signature = parts
 
     try:
         expires_at = int(expires_text)
     except ValueError:
-        return False
+        return None
 
     if expires_at <= int(time.time()):
-        return False
+        return None
 
-    expected_signature = _sign(expires_text)
+    payload = f"{user_id}.{expires_text}"
+    expected_signature = _sign(payload)
 
-    return hmac.compare_digest(signature, expected_signature)
+    if not hmac.compare_digest(signature, expected_signature):
+        return None
+
+    return user_id
 
 
-def is_authenticated(request: Request) -> bool:
+def get_current_user_id(request: Request) -> str | None:
     token = request.cookies.get(SESSION_COOKIE_NAME)
 
     if not token:
-        return False
+        return None
 
-    return verify_session_token(token)
+    return _parse_session_token(token)
+
+
+def is_authenticated(request: Request) -> bool:
+    return get_current_user_id(request) is not None
 
 
 def require_auth(request: Request) -> None:

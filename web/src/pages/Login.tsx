@@ -3,6 +3,13 @@ import { useState } from "react";
 import logo from "../assets/logo.png";
 import loginPhoto from "../assets/login-photo.webp";
 import { login } from "../api";
+import { Avatar } from "../Avatar";
+import type { User } from "../types";
+
+const ACCOUNTS: { username: string; displayName: string }[] = [
+  { username: "manager", displayName: "Manager" },
+  { username: "admin", displayName: "Admin" },
+];
 
 // Beach umbrella (open canopy on a straight pole, ribs radiating to a
 // scalloped edge) - lucide's own "Umbrella" icon is a closed rain umbrella
@@ -49,10 +56,11 @@ export default function Login({
   theme,
   onToggleTheme,
 }: {
-  onSuccess: () => void;
+  onSuccess: (user: User) => void;
   theme: "light" | "dark";
   onToggleTheme: () => void;
 }) {
+  const [username, setUsername] = useState(ACCOUNTS[0].username);
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -63,9 +71,9 @@ export default function Login({
     setSubmitting(true);
 
     try {
-      const result = await login(password);
-      if (result.authenticated) {
-        onSuccess();
+      const result = await login(username, password);
+      if (result.authenticated && result.user) {
+        onSuccess(result.user);
       } else {
         setError("Incorrect password.");
       }
@@ -91,7 +99,21 @@ export default function Login({
       <form className="login-card" onSubmit={handleSubmit}>
         <img src={logo} alt="GS Apartments" className="login-brand-mark" />
         <h1>GS Apartments PMS</h1>
-        <p className="subtitle">Sign in to continue</p>
+        <p className="subtitle">Who's signing in?</p>
+
+        <div className="account-picker">
+          {ACCOUNTS.map((account) => (
+            <button
+              type="button"
+              key={account.username}
+              className={`account-option${username === account.username ? " selected" : ""}`}
+              onClick={() => setUsername(account.username)}
+            >
+              <Avatar username={account.username} displayName={account.displayName} size={44} />
+              <span>{account.displayName}</span>
+            </button>
+          ))}
+        </div>
 
         <label>
           Password

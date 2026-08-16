@@ -9,6 +9,7 @@ import type {
   GmailSyncResult,
   Reservation,
   ReservationCreateInput,
+  SessionResult,
   SharedInventoryGroup,
   SharedQueueItem,
   SharedResolveResult,
@@ -43,15 +44,15 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return response.json() as Promise<T>;
 }
 
-export function login(password: string): Promise<{ authenticated: boolean }> {
-  return request("/auth/login", { method: "POST", body: JSON.stringify({ password }) });
+export function login(username: string, password: string): Promise<SessionResult> {
+  return request("/auth/login", { method: "POST", body: JSON.stringify({ username, password }) });
 }
 
-export function logout(): Promise<{ authenticated: boolean }> {
+export function logout(): Promise<SessionResult> {
   return request("/auth/logout", { method: "POST" });
 }
 
-export function getSession(): Promise<{ authenticated: boolean }> {
+export function getSession(): Promise<SessionResult> {
   return request("/auth/session");
 }
 

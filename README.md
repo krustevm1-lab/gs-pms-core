@@ -20,9 +20,10 @@ most AMM apartments (7065, C22, C26, G14, A2, A5, A61, A87) and the AIRBNB-G2-G6
 two pipelines: KAMM's bare Booking notification emails, and Airbnb's rich confirmation emails, which
 are used to *enrich* whatever reservation already exists for those exact dates (Booking is the
 primary source of occupancy) rather than book anything independently. Verified live against 12 real
-Airbnb confirmation emails on 2026-08-15. Still missing: an automation scheduler to trigger syncs on
-its own instead of a manual button, real user accounts (currently one shared password), and real
-visual design.
+Airbnb confirmation emails on 2026-08-15. **Real per-account auth** is also in (Manager/Admin, each
+with their own bcrypt-hashed password, audit log now records who actually did what). Visual design
+has had a full pass (sidebar layout, dark mode, icons, real brand assets). Still missing: an
+automation scheduler to trigger syncs on its own instead of a manual button.
 
 **Migrations**: schema changes go through Alembic now (`migrations/`), not `create_all`. Run
 `alembic revision --autogenerate -m "..."` after changing a model, then `alembic upgrade head` (or
@@ -116,13 +117,20 @@ to `SharedInventoryGroup`) — exactly the failure mode this exists to prevent.
 - `src/gs_pms/audit.py` — append-only audit trail for manual/operator-initiated decisions
   (`AuditLogEntry`, deliberately scoped to human actions taken through the API — creating/cancelling
   a reservation, resolving a KAMM or shared-inventory queue item — not routine automated sync, which
-  would flood the log with machine noise). `actor` is a placeholder until real user accounts exist.
-  Ordered by an autoincrementing id, not `created_at` — two entries created within the same
-  low-resolution clock tick (a real issue hit during testing on Windows) would otherwise sort
-  arbitrarily.
-- `src/gs_pms/api/auth.py` — single shared-password session auth (HMAC-signed cookie), mirroring
-  `gs-pms-frontend`'s existing scheme for consistency across both projects. Not a real user/role
-  system yet, but every route except `/health` and `/auth/*` requires a valid session.
+  would flood the log with machine noise). `actor` records the acting user's `display_name` at the
+  time (a plain string snapshot, not a foreign key, so the log stays correct even if an account is
+  later renamed). Ordered by an autoincrementing id, not `created_at` — two entries created within
+  the same low-resolution clock tick (a real issue hit during testing on Windows) would otherwise
+  sort arbitrarily.
+- `src/gs_pms/api/auth.py` — per-account session auth (HMAC-signed cookie, bcrypt-hashed passwords).
+  Two named accounts today, **Manager** and **Admin** (`seed_users`, from `MANAGER_PASSWORD`/
+  `ADMIN_PASSWORD` in `.env` — real, independent passwords, not one shared login). The session
+  cookie carries the user id; `require_auth` (used for router-level protection) stays DB-free,
+  verifying only the signature/expiry, while `get_current_user` (used by the handful of endpoints
+  that write audit entries) resolves the actual `User` row. Every route except `/health` and
+  `/auth/*` requires a valid session. Avatars are static frontend assets keyed by username (same
+  pattern as the app logo) with an initials fallback — no upload feature, by design, until there's
+  an actual reason for one.
 - `src/gs_pms/api/routers/channel_listings.py`, `shared_groups.py` — CRUD for feed configuration
   (`ChannelListing.feed_url`/`active` per apartment, and the same on `SharedInventoryGroup`) plus a
   `/sync` action per listing/group that fetches the feed right now and runs it through the existing
@@ -140,11 +148,12 @@ to `SharedInventoryGroup`) — exactly the failure mode this exists to prevent.
   details), **Reservations** (create/list/cancel, with the conflict error surfaced from the API),
   **Apartments** (grouped by organization), **KAMM Review** and **Shared Queue** (the operator
   workflows for `UnmatchedImportItem`s and `SharedQueueItem`s — pick an apartment, explicitly assign),
-  **Calendar Feeds** (add/edit feed URLs, activate/deactivate, "Sync now" with the result shown
-  inline — including real fetch failures, verified live against an unreachable URL), and **Audit
-  Log** (every recorded manual action, newest first). Functional, not yet fully polished visually —
-  see [gs-pms-frontend](https://gs-pms-frontend.vercel.app) for the level of design this should
-  eventually reach across every page.
+  **Calendar Feeds** (channel listings grouped by apartment, click to expand; add/edit feed URLs,
+  activate/deactivate, "Sync now" with the result shown inline — including real fetch failures,
+  verified live against an unreachable URL), and **Audit Log** (every recorded manual action, newest
+  first, with who did it). Has had a full visual design pass: sidebar layout, light/dark theme with
+  its own validated palette per mode, Inter/Space Grotesk type, lucide icons throughout, toasts and
+  skeleton loaders, and real brand assets (logo, login backdrop).
 - `tests/` — pytest suite proving the rules above, including the full G2/G6 four-case matrix, the
   iCal importer's idempotency/cancellation/safety-threshold/cross-channel-confirmation behavior, the
   shared-feed importer's never-touch-a-resolved-item and removal-reconciliation behavior, the KAMM
@@ -153,8 +162,10 @@ to `SharedInventoryGroup`) — exactly the failure mode this exists to prevent.
   `test_airbnb_email_import.py` — including the real explicit-year date format), the API layer
   end-to-end (`test_api.py`, `test_shared_queue_api.py`, `test_feeds_api.py`, `test_gmail_sync_api.py`
   — feed/Gmail calls mocked so tests stay offline and never touch real inboxes), the auth gate
-  (`test_auth.py` — wrong password rejected, protected routes 401 without a session, logout actually
-  revokes access), and the audit log (`test_audit.py`, `test_audit_api.py` — entries created on
+  (`test_auth.py` — wrong password rejected, each account's password only works for its own account,
+  protected routes 401 without a session, logout actually revokes access), and the audit log
+  (`test_audit.py`, `test_audit_api.py` — entries created and correctly attributed to the logged-in
+  account on
   create/cancel/resolve, ordering, append-only).
 
 ## Why these rules
@@ -166,8 +177,8 @@ automated guess.
 
 ## Running it
 
-Backend needs a `.env` file (copy `.env.example`, fill in `APP_PASSWORD` and a random
-`SESSION_SECRET`):
+Backend needs a `.env` file (copy `.env.example`, fill in `MANAGER_PASSWORD`, `ADMIN_PASSWORD`, and a
+random `SESSION_SECRET`):
 ```
 python -m venv .venv
 .venv\Scripts\python.exe -m pip install -e ".[dev]"
@@ -192,7 +203,7 @@ npm run dev
 - 12 real Airbnb-only bookings are currently sitting in the KAMM Review queue (none matched an
   existing reservation by exact dates yet) — waiting on apartment assignment, or on the matching AMM
   Booking reservation to sync in first.
-- Real user accounts/roles — currently one shared password for everyone, so the audit log's `actor`
-  field is always empty. Real accounts would let it actually say who did what.
-- Real visual design on the pages that haven't had a full pass yet (Login, Audit Log, Shared Queue,
-  Calendar Feeds).
+- Manager/Admin avatars are still the initials fallback — real photos will drop into
+  `web/src/Avatar.tsx`'s `AVATAR_IMAGES` map the same way the app logo did, whenever they're ready.
+- Only two accounts exist (Manager, Admin); no broader roles/permissions system yet — both currently
+  have identical access, `role` on `User` is identity-only for now.

@@ -1,7 +1,30 @@
-import { LogIn, Moon, Plane, Sun, Umbrella } from "lucide-react";
+import { LogIn, Moon, Plane, Sun } from "lucide-react";
 import { useState } from "react";
 import logo from "../assets/logo.png";
 import { login } from "../api";
+
+// Beach umbrella (open canopy on a straight pole, ribs radiating to a
+// scalloped edge) - lucide's own "Umbrella" icon is a closed rain umbrella
+// with a curved handle, wrong silhouette for this brand. Hand-drawn to
+// match the logo's umbrella instead.
+function BeachUmbrellaIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 100 100"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M8 42 Q50 8 92 42 Q71 30 50 42 Q29 30 8 42 Z" />
+      <path d="M50 42 L50 88" />
+      <path d="M50 42 L18 40 M50 42 L34 32 M50 42 L50 26 M50 42 L66 32 M50 42 L82 40" />
+      <path d="M50 88 Q56 92 50 96 Q44 92 50 88" />
+    </svg>
+  );
+}
 
 // Decorative backdrop echoing the brand mark's own motif (plane/sun/
 // umbrella/horizon) instead of an unrelated stock photo - reuses lucide's
@@ -12,7 +35,7 @@ function LoginBackdrop() {
     <div className="login-backdrop" aria-hidden="true">
       <Plane className="login-backdrop-icon login-backdrop-plane" strokeWidth={1} />
       <Sun className="login-backdrop-icon login-backdrop-sun" strokeWidth={1} />
-      <Umbrella className="login-backdrop-icon login-backdrop-umbrella" strokeWidth={1} />
+      <BeachUmbrellaIcon className="login-backdrop-icon login-backdrop-umbrella" />
       <svg className="login-backdrop-horizon" viewBox="0 0 1000 200" preserveAspectRatio="none">
         <path d="M0,140 Q500,40 1000,140" />
       </svg>

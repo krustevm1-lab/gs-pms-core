@@ -47,6 +47,15 @@ called this machine's actual working Gmail credential on every test file that co
 fixed by refusing to start the scheduler at all when `pytest` is loaded, and dropping the eager first
 run in favor of the login trigger, which is fully mocked in every test.
 
+**Postgres-ready** (2026-08-16): the app defaults to a local SQLite file if `GS_PMS_DATABASE_URL` is
+unset (dev convenience), but runs on Postgres via the same code, no branching - `db.py` only special-
+cases SQLite's `check_same_thread` connect arg. Uses `psycopg` (v3, not `psycopg2`) - a Postgres URL
+needs the `postgresql+psycopg://` driver prefix. Verified for real: every migration applied cleanly
+against a from-scratch Postgres 16 instance (Docker, local), then a full smoke pass through the actual
+app (login, list apartments, create/list/cancel a reservation with a decimal price, audit log entry) -
+not just schema DDL. This matters because most hosting free tiers have an ephemeral filesystem, so
+SQLite's on-disk file wouldn't survive a redeploy/restart.
+
 **Migrations**: schema changes go through Alembic now (`migrations/`), not `create_all`. Run
 `alembic revision --autogenerate -m "..."` after changing a model, then `alembic upgrade head` (or
 just restart the app — `run_migrations()` in `api/deps.py` runs it automatically on startup). Hit a
@@ -213,7 +222,8 @@ automated guess.
 ## Running it
 
 Backend needs a `.env` file (copy `.env.example`, fill in `MANAGER_PASSWORD`, `ADMIN_PASSWORD`, and a
-random `SESSION_SECRET`):
+random `SESSION_SECRET`). Leave `GS_PMS_DATABASE_URL` unset for local dev (SQLite); set it to a
+Postgres connection string for anything deployed:
 ```
 python -m venv .venv
 .venv\Scripts\python.exe -m pip install -e ".[dev]"

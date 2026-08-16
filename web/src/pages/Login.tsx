@@ -2,6 +2,7 @@ import { LogIn, Moon, Plane, Sun } from "lucide-react";
 import { useState } from "react";
 import logo from "../assets/logo.png";
 import loginPhoto from "../assets/login-photo.webp";
+import mascot from "../assets/mascot.png";
 import { login } from "../api";
 import { Avatar } from "../Avatar";
 import type { User } from "../types";
@@ -51,6 +52,19 @@ function LoginBackdrop() {
   );
 }
 
+// Greets the person picking an account, standing beside the card rather
+// than on it - the card itself stays purely functional (picker + password).
+function LoginMascot() {
+  return (
+    <div className="login-mascot-column" aria-hidden="true">
+      <div className="login-speech-bubble">
+        <p>Welcome to GS Apartments PMS. Choose your role.</p>
+      </div>
+      <img src={mascot} alt="" className="login-mascot" />
+    </div>
+  );
+}
+
 export default function Login({
   onSuccess,
   theme,
@@ -96,43 +110,46 @@ export default function Login({
       >
         {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
       </button>
-      <form className="login-card" onSubmit={handleSubmit}>
-        <img src={logo} alt="GS Apartments" className="login-brand-mark" />
-        <h1>GS Apartments PMS</h1>
-        <p className="subtitle">Who's signing in?</p>
+      <div className="login-content">
+        <LoginMascot />
+        <form className="login-card" onSubmit={handleSubmit}>
+          <img src={logo} alt="GS Apartments" className="login-brand-mark" />
+          <h1>GS Apartments PMS</h1>
+          <p className="subtitle">Who's signing in?</p>
 
-        <div className="account-picker">
-          {ACCOUNTS.map((account) => (
-            <button
-              type="button"
-              key={account.username}
-              className={`account-option${username === account.username ? " selected" : ""}`}
-              onClick={() => setUsername(account.username)}
-            >
-              <Avatar username={account.username} displayName={account.displayName} size={44} />
-              <span>{account.displayName}</span>
-            </button>
-          ))}
-        </div>
+          <div className="account-picker">
+            {ACCOUNTS.map((account) => (
+              <button
+                type="button"
+                key={account.username}
+                className={`account-option${username === account.username ? " selected" : ""}`}
+                onClick={() => setUsername(account.username)}
+              >
+                <Avatar username={account.username} displayName={account.displayName} size={44} />
+                <span>{account.displayName}</span>
+              </button>
+            ))}
+          </div>
 
-        <label>
-          Password
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoFocus
-            required
-          />
-        </label>
+          <label>
+            Password
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoFocus
+              required
+            />
+          </label>
 
-        {error && <p className="error">{error}</p>}
+          {error && <p className="error">{error}</p>}
 
-        <button className="primary" type="submit" disabled={submitting}>
-          <LogIn size={16} />
-          {submitting ? "Signing in…" : "Sign in"}
-        </button>
-      </form>
+          <button className="primary" type="submit" disabled={submitting}>
+            <LogIn size={16} />
+            {submitting ? "Signing in…" : "Sign in"}
+          </button>
+        </form>
+      </div>
     </div>
   );
 }

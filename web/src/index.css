@@ -422,6 +422,30 @@ body {
   margin: 2px 0 0;
 }
 
+/* Inline sync-in-progress banner - KammReview's Gmail sync buttons. */
+.sync-mascot-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 10px 14px;
+  background: var(--page);
+  border-radius: var(--radius-md);
+}
+
+.sync-mascot {
+  width: 40px;
+  height: auto;
+  image-rendering: pixelated;
+  animation: mascot-float 1.6s ease-in-out infinite;
+}
+
+.sync-mascot-banner p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-secondary);
+}
+
 @keyframes mascot-float {
   0%,
   100% {
@@ -519,9 +543,71 @@ body {
 }
 
 .theme-toggle-floating,
-.login-card {
+.login-content {
   position: relative;
   z-index: 3;
+}
+
+.login-content {
+  display: flex;
+  align-items: center;
+  gap: 40px;
+}
+
+.login-mascot-column {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.login-mascot {
+  width: 150px;
+  height: auto;
+  image-rendering: pixelated;
+  animation: mascot-float 2.6s ease-in-out infinite;
+  filter: drop-shadow(0 14px 22px rgba(0, 0, 0, 0.4));
+}
+
+.login-speech-bubble {
+  position: relative;
+  max-width: 220px;
+  background: var(--surface);
+  color: var(--ink-primary);
+  border-radius: 16px;
+  padding: 12px 16px;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: center;
+  box-shadow: var(--shadow-raised);
+}
+
+.login-speech-bubble::after {
+  content: "";
+  position: absolute;
+  bottom: -9px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0;
+  height: 0;
+  border-left: 9px solid transparent;
+  border-right: 9px solid transparent;
+  border-top: 9px solid var(--surface);
+}
+
+.login-speech-bubble p {
+  margin: 0;
+}
+
+/* Narrow viewports don't have room for the card + mascot side by side -
+   drop the mascot rather than shrink the card, since the card is the
+   functional part. */
+@media (max-width: 860px) {
+  .login-mascot-column {
+    display: none;
+  }
 }
 
 .theme-toggle-floating {

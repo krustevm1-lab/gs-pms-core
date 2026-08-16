@@ -7,6 +7,7 @@ import {
   syncGmailAirbnbConfirmations,
   syncGmailKammNotifications,
 } from "../api";
+import mascot from "../assets/mascot.png";
 import { EmptyState } from "../EmptyState";
 import { SkeletonRows } from "../Skeleton";
 import { useToast } from "../toast";
@@ -155,7 +156,13 @@ export default function KammReview() {
             </button>
           </div>
         </div>
-        {syncResult && (
+        {syncing && (
+          <div className="sync-mascot-banner">
+            <img src={mascot} alt="" className="sync-mascot" aria-hidden="true" />
+            <p>{syncing === "kamm" ? "Checking KAMM Booking emails…" : "Checking Airbnb confirmations…"}</p>
+          </div>
+        )}
+        {!syncing && syncResult && (
           <p className="subtitle">
             {syncResult.source === "kamm" ? "KAMM Booking" : "Airbnb confirmation"} sync: checked{" "}
             {syncResult.result.messages_seen} email(s)

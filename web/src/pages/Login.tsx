@@ -1,7 +1,24 @@
-import { LogIn, Moon, Sun } from "lucide-react";
+import { LogIn, Moon, Plane, Sun, Umbrella } from "lucide-react";
 import { useState } from "react";
 import logo from "../assets/logo.png";
 import { login } from "../api";
+
+// Decorative backdrop echoing the brand mark's own motif (plane/sun/
+// umbrella/horizon) instead of an unrelated stock photo - reuses lucide's
+// icons at large scale rather than hand-authored SVG paths, since those
+// are already proven to render correctly everywhere else in the app.
+function LoginBackdrop() {
+  return (
+    <div className="login-backdrop" aria-hidden="true">
+      <Plane className="login-backdrop-icon login-backdrop-plane" strokeWidth={1} />
+      <Sun className="login-backdrop-icon login-backdrop-sun" strokeWidth={1} />
+      <Umbrella className="login-backdrop-icon login-backdrop-umbrella" strokeWidth={1} />
+      <svg className="login-backdrop-horizon" viewBox="0 0 1000 200" preserveAspectRatio="none">
+        <path d="M0,140 Q500,40 1000,140" />
+      </svg>
+    </div>
+  );
+}
 
 export default function Login({
   onSuccess,
@@ -37,6 +54,7 @@ export default function Login({
 
   return (
     <div className="login-shell">
+      <LoginBackdrop />
       <button
         className="theme-toggle-floating"
         onClick={onToggleTheme}

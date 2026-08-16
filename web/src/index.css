@@ -26,6 +26,10 @@
   --brand-strong: #2c3fd0;
   --brand-ink: #0b1030;
   --brand-ink-raised: #141a45;
+  /* Warm gold from the logo mark itself - used only for the login
+     backdrop's decorative motif, not themed (the login shell stays fixed
+     dark chrome in both light/dark mode). */
+  --login-motif: #c9a227;
 
   /* Elevation - two tiers: resting cards vs. anything that should visually
      lift off the page (modals, hover states). */
@@ -292,7 +296,67 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(circle at 30% 20%, var(--brand-ink-raised), var(--brand-ink) 65%);
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 78% 18%, color-mix(in srgb, var(--login-motif) 20%, transparent), transparent 45%),
+    radial-gradient(circle at 15% 85%, color-mix(in srgb, var(--brand) 25%, transparent), transparent 50%),
+    radial-gradient(circle at 30% 20%, var(--brand-ink-raised), var(--brand-ink) 65%);
+}
+
+/* Decorative backdrop echoing the brand mark's own motif - see
+   LoginBackdrop in Login.tsx. Warm gold to match the logo itself, kept
+   faint so it reads as texture, not competing with the card. */
+.login-backdrop {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.login-backdrop-icon {
+  position: absolute;
+  color: var(--login-motif);
+  opacity: 0.16;
+}
+
+.login-backdrop-plane {
+  top: 14%;
+  left: 10%;
+  width: 110px;
+  height: 110px;
+  transform: rotate(-18deg);
+}
+
+.login-backdrop-sun {
+  top: 12%;
+  right: 12%;
+  width: 150px;
+  height: 150px;
+}
+
+.login-backdrop-umbrella {
+  bottom: 10%;
+  left: 14%;
+  width: 200px;
+  height: 200px;
+}
+
+.login-backdrop-horizon {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 26%;
+  stroke: var(--login-motif);
+  stroke-width: 2;
+  opacity: 0.16;
+  fill: none;
+}
+
+.theme-toggle-floating,
+.login-card {
+  position: relative;
+  z-index: 1;
 }
 
 .theme-toggle-floating {

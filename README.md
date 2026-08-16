@@ -47,6 +47,21 @@ called this machine's actual working Gmail credential on every test file that co
 fixed by refusing to start the scheduler at all when `pytest` is loaded, and dropping the eager first
 run in favor of the login trigger, which is fully mocked in every test.
 
+**Local SQLite data migrated to the real Neon database** (2026-08-16): a one-off script (run once,
+not part of the app) copied the real operational data that had accumulated in local dev over to
+production - 14 channel listings, 35 reservations, 4 guests, 31 KAMM-review items, 5 audit entries.
+Excluded by ID (confirmed with the user first): one obviously-test guest and three DIRECT reservations
+from early manual API testing, none of them real bookings. `Organizations`/`Apartments`/`Users` were
+left alone (already correct on the target from its own seed - matched by code/name/username to remap
+foreign keys, never touched directly). `SyncRun` history was deliberately not migrated - pure
+operational noise, no business value in it. The target database wasn't actually empty by the time
+this ran - earlier login-triggered syncs (see above) had already pulled 26 real KAMM/Airbnb items
+independently from the same live inbox, so the script diffed by `(channel, external_reservation_id)`
+first: skipped anything already present, inserted what was missing, and updated three items from
+PENDING to RESOLVED in place (the target's own sync had no way to know those had already been
+resolved locally - resolution is a manual action, not something a re-sync reproduces). Verified
+against a disposable local Postgres replica of the target's actual state before running for real.
+
 **Postgres-ready** (2026-08-16): the app defaults to a local SQLite file if `GS_PMS_DATABASE_URL` is
 unset (dev convenience), but runs on Postgres via the same code, no branching - `db.py` only special-
 cases SQLite's `check_same_thread` connect arg. Uses `psycopg` (v3, not `psycopg2`) - a Postgres URL

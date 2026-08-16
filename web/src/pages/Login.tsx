@@ -1,5 +1,6 @@
 import { LogIn, Moon, Sun } from "lucide-react";
 import { useState } from "react";
+import logo from "../assets/logo.png";
 import { login } from "../api";
 
 export default function Login({
@@ -44,7 +45,7 @@ export default function Login({
         {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
       </button>
       <form className="login-card" onSubmit={handleSubmit}>
-        <span className="login-brand-mark">GS</span>
+        <img src={logo} alt="GS Apartments" className="login-brand-mark" />
         <h1>GS Apartments PMS</h1>
         <p className="subtitle">Sign in to continue</p>
 

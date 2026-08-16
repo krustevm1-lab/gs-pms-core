@@ -202,14 +202,7 @@ body {
   width: 34px;
   height: 34px;
   border-radius: 9px;
-  background: var(--brand);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 13px;
-  letter-spacing: 0.02em;
+  object-fit: cover;
   flex-shrink: 0;
 }
 
@@ -339,14 +332,7 @@ body {
   width: 40px;
   height: 40px;
   border-radius: 10px;
-  background: var(--brand);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 15px;
-  color: #fff;
+  object-fit: cover;
   margin-bottom: 6px;
 }
 

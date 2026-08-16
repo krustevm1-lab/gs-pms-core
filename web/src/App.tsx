@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { NavLink, Route, Routes } from "react-router-dom";
+import logo from "./assets/logo.png";
 import { getSession, logout } from "./api";
 import Apartments from "./pages/Apartments";
 import AuditLog from "./pages/AuditLog";
@@ -55,7 +56,7 @@ export default function App() {
     <div className="shell">
       <aside className="sidebar">
         <div className="sidebar-brand">
-          <span className="brand-mark">GS</span>
+          <img src={logo} alt="GS Apartments" className="brand-mark" />
           <span className="brand-name">
             GS Apartments
             <small>PMS</small>

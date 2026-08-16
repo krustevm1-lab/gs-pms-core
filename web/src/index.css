@@ -556,12 +556,12 @@ body {
   position: absolute;
   right: 100%;
   top: 50%;
-  margin-right: 26px;
-  transform: translateY(calc(-50% + 46px));
+  margin-right: 55px;
+  transform: translateY(calc(-50% + 75px));
 }
 
 .login-mascot {
-  width: 170px;
+  width: 130px;
   height: auto;
   image-rendering: pixelated;
   animation: mascot-float 2.6s ease-in-out infinite;
@@ -579,7 +579,7 @@ body {
 .login-speech-bubble {
   position: absolute;
   bottom: 100%;
-  left: 58px;
+  left: 47px;
   transform: translateX(-50%);
   margin-bottom: 16px;
   width: 210px;

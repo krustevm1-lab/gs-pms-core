@@ -7,6 +7,8 @@ import type {
   DashboardSummary,
   FeedSyncResult,
   GmailSyncResult,
+  Guest,
+  GuestUpdateInput,
   Reservation,
   ReservationCreateInput,
   SessionResult,
@@ -131,6 +133,14 @@ export function getSharedQueue(): Promise<SharedQueueItem[]> {
 
 export function getSyncRuns(): Promise<SyncRun[]> {
   return request("/sync-runs");
+}
+
+export function getGuests(): Promise<Guest[]> {
+  return request("/guests");
+}
+
+export function updateGuest(id: string, input: GuestUpdateInput): Promise<Guest> {
+  return request(`/guests/${id}`, { method: "PATCH", body: JSON.stringify(input) });
 }
 
 export function resolveSharedQueueItem(

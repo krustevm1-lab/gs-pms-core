@@ -214,6 +214,9 @@ to `SharedInventoryGroup`) — exactly the failure mode this exists to prevent.
   arrivals/departures/in-house, upcoming arrivals, KAMM review count), **Calendar** (month grid,
   apartments as columns/dates as rows like a real property calendar, click a block for reservation
   details), **Reservations** (create/list/cancel, with the conflict error surfaced from the API),
+  **Guests** (every guest on record, matched by exact name from reservations and Airbnb confirmation
+  emails; phone/email aren't collected automatically, so they're inline-editable here once known — the
+  same pattern as guest-name editing on Reservations, and a reservation count per guest),
   **Apartments** (grouped by organization), **KAMM Review** and **Shared Queue** (the operator
   workflows for `UnmatchedImportItem`s and `SharedQueueItem`s — pick an apartment, explicitly assign),
   **Calendar Feeds** (channel listings grouped by apartment, click to expand; add/edit feed URLs,

@@ -11,6 +11,7 @@ import {
   RefreshCw,
   Rss,
   Sun,
+  Users,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Navigate, NavLink, Route, Routes } from "react-router-dom";
@@ -23,6 +24,7 @@ import AuditLog from "./pages/AuditLog";
 import Calendar from "./pages/Calendar";
 import CalendarFeeds from "./pages/CalendarFeeds";
 import Dashboard from "./pages/Dashboard";
+import Guests from "./pages/Guests";
 import KammReview from "./pages/KammReview";
 import Login from "./pages/Login";
 import Reservations from "./pages/Reservations";
@@ -100,6 +102,10 @@ export default function App() {
             <ClipboardList size={16} />
             Reservations
           </NavLink>
+          <NavLink to="/guests" className={navLinkClass}>
+            <Users size={16} />
+            Guests
+          </NavLink>
           <NavLink to="/apartments" className={navLinkClass}>
             <Building2 size={16} />
             Apartments
@@ -157,6 +163,7 @@ export default function App() {
           <Route path="/" element={<Dashboard />} />
           <Route path="/calendar" element={<Calendar />} />
           <Route path="/reservations" element={<Reservations />} />
+          <Route path="/guests" element={<Guests />} />
           <Route path="/apartments" element={<Apartments />} />
           <Route path="/kamm-review" element={<KammReview />} />
           <Route path="/shared-queue" element={<SharedQueue />} />

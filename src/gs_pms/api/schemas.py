@@ -31,6 +31,19 @@ class ApartmentOut(BaseModel):
     organization: OrganizationOut
 
 
+class GuestOut(BaseModel):
+    id: str
+    full_name: str | None
+    phone: str | None
+    email: str | None
+    reservation_count: int
+
+
+class GuestUpdateIn(BaseModel):
+    phone: str | None = None
+    email: str | None = None
+
+
 class ReservationOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

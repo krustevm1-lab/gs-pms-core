@@ -183,6 +183,19 @@ export type SharedInventoryGroup = {
   apartment_codes: string[];
 };
 
+export type Guest = {
+  id: string;
+  full_name: string | null;
+  phone: string | null;
+  email: string | null;
+  reservation_count: number;
+};
+
+export type GuestUpdateInput = {
+  phone?: string | null;
+  email?: string | null;
+};
+
 export type SyncJobType =
   | "CHANNEL_LISTING_ICAL"
   | "SHARED_GROUP_ICAL"

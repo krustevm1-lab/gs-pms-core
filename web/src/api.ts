@@ -92,6 +92,17 @@ export function updateReservationGuest(id: string, guestName: string | null): Pr
   });
 }
 
+export function updateReservationPayment(
+  id: string,
+  paid: boolean,
+  amountPaid: number | null,
+): Promise<Reservation> {
+  return request(`/reservations/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify({ paid, amount_paid: amountPaid }),
+  });
+}
+
 export function getUnmatchedKammItems(): Promise<UnmatchedImportItem[]> {
   return request("/kamm/unmatched");
 }

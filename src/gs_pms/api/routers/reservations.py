@@ -36,6 +36,8 @@ def reservation_to_out(reservation: Reservation) -> ReservationOut:
         price=reservation.price,
         commission=reservation.commission,
         currency=reservation.currency,
+        paid=reservation.paid,
+        amount_paid=reservation.amount_paid,
         created_at=reservation.created_at,
         updated_at=reservation.updated_at,
         cancelled_at=reservation.cancelled_at,
@@ -134,24 +136,55 @@ def update_reservation_endpoint(
     if reservation is None:
         raise HTTPException(status_code=404, detail="Reservation not found.")
 
-    before_guest = reservation.guest.full_name if reservation.guest else None
-    update_reservation_guest(session, reservation, payload.guest_name)
-    after_guest = reservation.guest.full_name if reservation.guest else None
+    # Only touch fields actually present in the request body - PATCH is a
+    # partial update. Checking payload.guest_name/paid for None isn't enough
+    # to mean "not provided", since None is also a legitimate value (clear
+    # the guest, or "not marking paid"); a payment-only PATCH with guest_name
+    # absent would otherwise silently wipe the guest via update_reservation_guest.
+    fields_set = payload.model_fields_set
 
-    if before_guest != after_guest:
-        record_audit_event(
-            session,
-            action=AuditAction.RESERVATION_UPDATED,
-            entity_type="Reservation",
-            entity_id=reservation.id,
-            summary=(
-                f"Updated guest on {reservation.channel.value} reservation for "
-                f"{reservation.apartment.code} ({reservation.check_in} -> {reservation.check_out})."
-            ),
-            before_state=f"guest={before_guest or '—'}",
-            after_state=f"guest={after_guest or '—'}",
-            actor=current_user.display_name,
-        )
+    if "guest_name" in fields_set:
+        before_guest = reservation.guest.full_name if reservation.guest else None
+        update_reservation_guest(session, reservation, payload.guest_name)
+        after_guest = reservation.guest.full_name if reservation.guest else None
+
+        if before_guest != after_guest:
+            record_audit_event(
+                session,
+                action=AuditAction.RESERVATION_UPDATED,
+                entity_type="Reservation",
+                entity_id=reservation.id,
+                summary=(
+                    f"Updated guest on {reservation.channel.value} reservation for "
+                    f"{reservation.apartment.code} ({reservation.check_in} -> {reservation.check_out})."
+                ),
+                before_state=f"guest={before_guest or '—'}",
+                after_state=f"guest={after_guest or '—'}",
+                actor=current_user.display_name,
+            )
+
+    if "paid" in fields_set:
+        before_paid, before_amount = reservation.paid, reservation.amount_paid
+        reservation.paid = payload.paid if payload.paid is not None else reservation.paid
+        reservation.amount_paid = payload.amount_paid
+
+        if before_paid != reservation.paid or before_amount != reservation.amount_paid:
+            record_audit_event(
+                session,
+                action=AuditAction.RESERVATION_UPDATED,
+                entity_type="Reservation",
+                entity_id=reservation.id,
+                summary=(
+                    f"Updated payment on {reservation.channel.value} reservation for "
+                    f"{reservation.apartment.code} ({reservation.check_in} -> {reservation.check_out})."
+                ),
+                before_state=f"paid={before_paid}, amount={before_amount if before_amount is not None else '—'}",
+                after_state=(
+                    f"paid={reservation.paid}, "
+                    f"amount={reservation.amount_paid if reservation.amount_paid is not None else '—'}"
+                ),
+                actor=current_user.display_name,
+            )
 
     session.commit()
 

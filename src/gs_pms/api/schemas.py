@@ -61,6 +61,8 @@ class ReservationOut(BaseModel):
     price: decimal.Decimal | None
     commission: decimal.Decimal | None
     currency: str | None
+    paid: bool
+    amount_paid: decimal.Decimal | None
     created_at: datetime.datetime
     updated_at: datetime.datetime
     cancelled_at: datetime.datetime | None
@@ -82,6 +84,8 @@ class ReservationCreateIn(BaseModel):
 
 class ReservationUpdateIn(BaseModel):
     guest_name: str | None = None
+    paid: bool | None = None
+    amount_paid: decimal.Decimal | None = None
 
 
 class ReservationConflictOut(BaseModel):

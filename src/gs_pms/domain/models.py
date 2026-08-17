@@ -133,6 +133,13 @@ class Reservation(Base):
     commission: Mapped[decimal.Decimal | None] = mapped_column(Numeric(10, 2), nullable=True)
     currency: Mapped[str | None] = mapped_column(String, nullable=True)
 
+    # Deliberately just a flag + an amount, not a payments ledger table - a
+    # single manual paid/unpaid marker covers the actual need right now.
+    # amount_paid is independent of `paid` (doesn't have to equal `price`),
+    # so a partial deposit can be recorded without implying "fully paid."
+    paid: Mapped[bool] = mapped_column(default=False)
+    amount_paid: Mapped[decimal.Decimal | None] = mapped_column(Numeric(10, 2), nullable=True)
+
     shared_inventory_group_id: Mapped[str | None] = mapped_column(
         ForeignKey("shared_inventory_groups.id"), nullable=True
     )

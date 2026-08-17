@@ -44,6 +44,8 @@ export type Reservation = {
   price: string | null;
   commission: string | null;
   currency: string | null;
+  paid: boolean;
+  amount_paid: string | null;
   created_at: string;
   updated_at: string;
   cancelled_at: string | null;

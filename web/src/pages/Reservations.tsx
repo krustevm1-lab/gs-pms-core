@@ -7,6 +7,7 @@ import {
   getApartments,
   getReservations,
   updateReservationGuest,
+  updateReservationPayment,
 } from "../api";
 import { EmptyState } from "../EmptyState";
 import { SkeletonRows } from "../Skeleton";
@@ -27,6 +28,9 @@ export default function Reservations() {
   const [editingGuestId, setEditingGuestId] = useState<string | null>(null);
   const [guestEditDraft, setGuestEditDraft] = useState("");
   const [savingGuestId, setSavingGuestId] = useState<string | null>(null);
+  const [editingPaymentId, setEditingPaymentId] = useState<string | null>(null);
+  const [paymentDraft, setPaymentDraft] = useState({ paid: false, amount: "" });
+  const [savingPaymentId, setSavingPaymentId] = useState<string | null>(null);
 
   const [form, setForm] = useState({
     apartment_id: "",
@@ -125,6 +129,29 @@ export default function Reservations() {
       showToast(err instanceof Error ? err.message : "Could not update guest name.", "error");
     } finally {
       setSavingGuestId(null);
+    }
+  }
+
+  function startEditingPayment(r: Reservation) {
+    setEditingPaymentId(r.id);
+    setPaymentDraft({ paid: r.paid, amount: r.amount_paid ?? "" });
+  }
+
+  async function savePaymentEdit(id: string) {
+    setSavingPaymentId(id);
+    try {
+      const updated = await updateReservationPayment(
+        id,
+        paymentDraft.paid,
+        paymentDraft.amount ? Number(paymentDraft.amount) : null,
+      );
+      setReservations((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
+      setEditingPaymentId(null);
+      showToast("Payment updated.");
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Could not update payment.", "error");
+    } finally {
+      setSavingPaymentId(null);
     }
   }
 
@@ -288,6 +315,7 @@ export default function Reservations() {
                 <th>Status</th>
                 <th>Price</th>
                 <th>Commission</th>
+                <th>Paid</th>
                 <th>Notes</th>
                 <th></th>
               </tr>
@@ -341,6 +369,51 @@ export default function Reservations() {
                   </td>
                   <td>{r.price ? `${r.price} ${r.currency ?? ""}`.trim() : "—"}</td>
                   <td>{r.commission ? `${r.commission} ${r.currency ?? ""}`.trim() : "—"}</td>
+                  <td>
+                    {editingPaymentId === r.id ? (
+                      <div className="inline-edit-row">
+                        <label className="payment-edit-checkbox">
+                          <input
+                            type="checkbox"
+                            checked={paymentDraft.paid}
+                            onChange={(e) => setPaymentDraft({ ...paymentDraft, paid: e.target.checked })}
+                          />
+                          Paid
+                        </label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          value={paymentDraft.amount}
+                          onChange={(e) => setPaymentDraft({ ...paymentDraft, amount: e.target.value })}
+                          placeholder="Amount"
+                          className="payment-edit-amount"
+                        />
+                        <button
+                          className="icon-button"
+                          onClick={() => savePaymentEdit(r.id)}
+                          disabled={savingPaymentId === r.id}
+                          aria-label="Save"
+                        >
+                          <Check size={13} />
+                        </button>
+                        <button
+                          className="icon-button"
+                          onClick={() => setEditingPaymentId(null)}
+                          aria-label="Cancel edit"
+                        >
+                          <X size={13} />
+                        </button>
+                      </div>
+                    ) : (
+                      <button className="cell-edit-trigger" onClick={() => startEditingPayment(r)}>
+                        <span className={`pill ${r.paid ? "pill-active" : "pill-pending"}`}>
+                          {r.paid ? "Paid" : "Unpaid"}
+                        </span>
+                        <Pencil size={12} />
+                      </button>
+                    )}
+                  </td>
                   <td>{r.notes ?? "—"}</td>
                   <td>
                     {r.status === "ACTIVE" && (

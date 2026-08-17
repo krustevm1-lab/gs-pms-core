@@ -196,6 +196,112 @@ def test_update_nonexistent_reservation_returns_404(client: TestClient):
     assert response.status_code == 404
 
 
+def test_new_reservation_starts_unpaid(client: TestClient):
+    apartment_id = _apartment_id(client, "A5")
+
+    created = client.post(
+        "/reservations",
+        json={
+            "apartment_id": apartment_id,
+            "channel": "DIRECT",
+            "check_in": "2026-09-10",
+            "check_out": "2026-09-15",
+        },
+    ).json()
+
+    assert created["paid"] is False
+    assert created["amount_paid"] is None
+
+
+def test_mark_reservation_paid_with_amount(client: TestClient):
+    apartment_id = _apartment_id(client, "A5")
+    created = client.post(
+        "/reservations",
+        json={
+            "apartment_id": apartment_id,
+            "channel": "DIRECT",
+            "check_in": "2026-09-10",
+            "check_out": "2026-09-15",
+            "price": 300,
+        },
+    ).json()
+
+    response = client.patch(
+        f"/reservations/{created['id']}", json={"paid": True, "amount_paid": 150}
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["paid"] is True
+    assert body["amount_paid"] == "150"
+
+
+def test_marking_paid_writes_an_audit_entry(client: TestClient):
+    apartment_id = _apartment_id(client, "A5")
+    created = client.post(
+        "/reservations",
+        json={
+            "apartment_id": apartment_id,
+            "channel": "DIRECT",
+            "check_in": "2026-09-10",
+            "check_out": "2026-09-15",
+        },
+    ).json()
+
+    client.patch(f"/reservations/{created['id']}", json={"paid": True, "amount_paid": 300})
+
+    entries = client.get("/audit").json()
+    entry = next(e for e in entries if "Updated payment" in e["summary"])
+
+    assert "paid=False" in entry["before_state"]
+    assert "paid=True" in entry["after_state"]
+    assert "amount=300" in entry["after_state"]
+
+
+def test_updating_payment_does_not_clear_guest_name(client: TestClient):
+    """The payment-fields fix: model_fields_set must gate the guest_name
+    branch too, or a payment-only PATCH would silently wipe the guest via
+    update_reservation_guest's "no guest_name means clear it" behavior."""
+    apartment_id = _apartment_id(client, "A5")
+    created = client.post(
+        "/reservations",
+        json={
+            "apartment_id": apartment_id,
+            "channel": "DIRECT",
+            "check_in": "2026-09-10",
+            "check_out": "2026-09-15",
+            "guest_name": "Keep Me",
+        },
+    ).json()
+
+    response = client.patch(f"/reservations/{created['id']}", json={"paid": True, "amount_paid": 100})
+
+    assert response.json()["guest_name"] == "Keep Me"
+
+
+def test_updating_guest_name_does_not_clear_payment(client: TestClient):
+    apartment_id = _apartment_id(client, "A5")
+    created = client.post(
+        "/reservations",
+        json={
+            "apartment_id": apartment_id,
+            "channel": "DIRECT",
+            "check_in": "2026-09-10",
+            "check_out": "2026-09-15",
+        },
+    ).json()
+    client.patch(f"/reservations/{created['id']}", json={"paid": True, "amount_paid": 100})
+
+    response = client.patch(f"/reservations/{created['id']}", json={"guest_name": "New Name"})
+
+    # A fresh session.get() re-loads amount_paid from the DB's Numeric(10,2)
+    # column, which quantizes it - same pre-existing behavior price/commission
+    # already have (unpadded only in the same-request response right after
+    # being set, before a round-trip normalizes it).
+    assert response.json()["paid"] is True
+    assert response.json()["amount_paid"] == "100.00"
+
+
 def test_create_reservation_with_price_commission(client: TestClient):
     apartment_id = _apartment_id(client, "A5")
 

@@ -58,3 +58,8 @@ class SyncJobType(str, enum.Enum):
 class SyncRunStatus(str, enum.Enum):
     SUCCESS = "SUCCESS"
     FAILED = "FAILED"
+
+
+class CleaningStatus(str, enum.Enum):
+    PENDING = "PENDING"
+    DONE = "DONE"

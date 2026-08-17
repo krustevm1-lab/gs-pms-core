@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict
 from gs_pms.domain.enums import (
     AuditAction,
     Channel,
+    CleaningStatus,
     ImportItemStatus,
     OwnershipModel,
     ReservationStatus,
@@ -152,6 +153,21 @@ class SyncRunOut(BaseModel):
     error_message: str | None
     started_at: datetime.datetime
     finished_at: datetime.datetime
+
+
+class HousekeepingItemOut(BaseModel):
+    reservation_id: str
+    apartment_id: str
+    apartment_code: str
+    check_out: datetime.date
+    guest_name: str | None
+    status: CleaningStatus
+    notes: str | None
+    completed_at: datetime.datetime | None
+
+
+class MarkCleanIn(BaseModel):
+    notes: str | None = None
 
 
 class SharedApartmentOptionOut(BaseModel):

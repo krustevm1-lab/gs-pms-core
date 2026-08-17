@@ -198,6 +198,19 @@ export type GuestUpdateInput = {
   email?: string | null;
 };
 
+export type CleaningStatus = "PENDING" | "DONE";
+
+export type HousekeepingItem = {
+  reservation_id: string;
+  apartment_id: string;
+  apartment_code: string;
+  check_out: string;
+  guest_name: string | null;
+  status: CleaningStatus;
+  notes: string | null;
+  completed_at: string | null;
+};
+
 export type SyncJobType =
   | "CHANNEL_LISTING_ICAL"
   | "SHARED_GROUP_ICAL"

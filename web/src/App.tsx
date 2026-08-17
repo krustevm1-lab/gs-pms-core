@@ -10,6 +10,7 @@ import {
   Moon,
   RefreshCw,
   Rss,
+  Sparkles,
   Sun,
   Users,
 } from "lucide-react";
@@ -25,6 +26,7 @@ import Calendar from "./pages/Calendar";
 import CalendarFeeds from "./pages/CalendarFeeds";
 import Dashboard from "./pages/Dashboard";
 import Guests from "./pages/Guests";
+import Housekeeping from "./pages/Housekeeping";
 import KammReview from "./pages/KammReview";
 import Login from "./pages/Login";
 import Reservations from "./pages/Reservations";
@@ -110,6 +112,10 @@ export default function App() {
             <Building2 size={16} />
             Apartments
           </NavLink>
+          <NavLink to="/housekeeping" className={navLinkClass}>
+            <Sparkles size={16} />
+            Housekeeping
+          </NavLink>
           <NavLink to="/kamm-review" className={navLinkClass}>
             <Inbox size={16} />
             KAMM Review
@@ -165,6 +171,7 @@ export default function App() {
           <Route path="/reservations" element={<Reservations />} />
           <Route path="/guests" element={<Guests />} />
           <Route path="/apartments" element={<Apartments />} />
+          <Route path="/housekeeping" element={<Housekeeping />} />
           <Route path="/kamm-review" element={<KammReview />} />
           <Route path="/shared-queue" element={<SharedQueue />} />
           <Route

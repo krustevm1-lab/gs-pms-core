@@ -9,6 +9,7 @@ import type {
   GmailSyncResult,
   Guest,
   GuestUpdateInput,
+  HousekeepingItem,
   Reservation,
   ReservationCreateInput,
   SessionResult,
@@ -152,6 +153,21 @@ export function getGuests(): Promise<Guest[]> {
 
 export function updateGuest(id: string, input: GuestUpdateInput): Promise<Guest> {
   return request(`/guests/${id}`, { method: "PATCH", body: JSON.stringify(input) });
+}
+
+export function getHousekeeping(): Promise<HousekeepingItem[]> {
+  return request("/housekeeping");
+}
+
+export function markClean(reservationId: string, notes: string | null): Promise<HousekeepingItem> {
+  return request(`/housekeeping/${reservationId}/mark-clean`, {
+    method: "POST",
+    body: JSON.stringify({ notes }),
+  });
+}
+
+export function markPending(reservationId: string): Promise<HousekeepingItem> {
+  return request(`/housekeeping/${reservationId}/mark-pending`, { method: "POST" });
 }
 
 export function resolveSharedQueueItem(

@@ -25,6 +25,7 @@ from sqlalchemy.orm import (
 from gs_pms.domain.enums import (
     AuditAction,
     Channel,
+    CleaningStatus,
     ImportItemStatus,
     OwnershipModel,
     ReservationStatus,
@@ -312,6 +313,33 @@ class SyncRun(Base):
 
     started_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True))
+
+
+class CleaningTask(Base):
+    """Deliberately lazy: no row exists until a checkout is actually marked
+    clean. The housekeeping list itself is computed on the fly from active
+    reservations in a date window (see housekeeping.py), treating "no row"
+    as PENDING - so this doesn't need retroactively backfilling one row per
+    already-existing reservation (38 of them, most from before this feature
+    existed and already long since actually cleaned in real life) the way a
+    "create a task for every reservation" design would have.
+    """
+
+    __tablename__ = "cleaning_tasks"
+    __table_args__ = (
+        UniqueConstraint("reservation_id", name="uq_cleaning_task_reservation"),
+    )
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=_uuid)
+    reservation_id: Mapped[str] = mapped_column(ForeignKey("reservations.id"))
+
+    status: Mapped[CleaningStatus] = mapped_column(Enum(CleaningStatus), default=CleaningStatus.PENDING)
+    notes: Mapped[str | None] = mapped_column(String, nullable=True)
+    completed_at: Mapped[datetime.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+    created_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
 
 
 class User(Base):

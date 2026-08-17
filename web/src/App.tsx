@@ -2,6 +2,7 @@ import {
   Building2,
   CalendarDays,
   ClipboardList,
+  Crown,
   History,
   Inbox,
   LayoutDashboard,
@@ -29,6 +30,7 @@ import Guests from "./pages/Guests";
 import Housekeeping from "./pages/Housekeeping";
 import KammReview from "./pages/KammReview";
 import Login from "./pages/Login";
+import Oversight from "./pages/Oversight";
 import Reservations from "./pages/Reservations";
 import SharedQueue from "./pages/SharedQueue";
 import SyncRuns from "./pages/SyncRuns";
@@ -92,6 +94,12 @@ export default function App() {
         </div>
 
         <nav className="sidebar-nav">
+          {isAdmin && (
+            <NavLink to="/oversight" className={navLinkClass}>
+              <Crown size={16} />
+              Oversight
+            </NavLink>
+          )}
           <NavLink to="/" end className={navLinkClass}>
             <LayoutDashboard size={16} />
             Dashboard
@@ -166,6 +174,14 @@ export default function App() {
 
       <main className="content">
         <Routes>
+          <Route
+            path="/oversight"
+            element={
+              <AdminRoute>
+                <Oversight />
+              </AdminRoute>
+            }
+          />
           <Route path="/" element={<Dashboard />} />
           <Route path="/calendar" element={<Calendar />} />
           <Route path="/reservations" element={<Reservations />} />

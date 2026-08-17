@@ -20,6 +20,7 @@ from gs_pms.api.routers import (  # noqa: E402
     guests,
     housekeeping,
     kamm_review,
+    oversight,
     reservations,
     shared_groups,
     shared_queue,
@@ -78,6 +79,7 @@ app.include_router(shared_queue.router, dependencies=_protected)
 app.include_router(channel_listings.router, dependencies=_admin_only)
 app.include_router(shared_groups.router, dependencies=_admin_only)
 app.include_router(gmail_sync.router, dependencies=_protected)
+app.include_router(oversight.router, dependencies=_admin_only)
 app.include_router(sync_runs.router, dependencies=_admin_only)
 
 

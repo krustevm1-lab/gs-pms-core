@@ -15,7 +15,7 @@ from gs_pms.seed import seed_portfolio, seed_users
 
 # Admin-only pages (technical/system config) vs pages both roles can reach
 # (day-to-day operations) - see app.py's _admin_only vs _protected wiring.
-ADMIN_ONLY_ENDPOINTS = ["/audit", "/sync-runs", "/channel-listings"]
+ADMIN_ONLY_ENDPOINTS = ["/audit", "/sync-runs", "/channel-listings", "/oversight/summary"]
 SHARED_ENDPOINTS = ["/apartments", "/reservations", "/kamm/unmatched", "/dashboard/summary", "/shared-queue"]
 
 

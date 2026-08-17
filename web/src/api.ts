@@ -10,6 +10,7 @@ import type {
   Guest,
   GuestUpdateInput,
   HousekeepingItem,
+  OversightSummary,
   Reservation,
   ReservationCreateInput,
   SessionResult,
@@ -145,6 +146,10 @@ export function getSharedQueue(): Promise<SharedQueueItem[]> {
 
 export function getSyncRuns(): Promise<SyncRun[]> {
   return request("/sync-runs");
+}
+
+export function getOversightSummary(): Promise<OversightSummary> {
+  return request("/oversight/summary");
 }
 
 export function getGuests(): Promise<Guest[]> {

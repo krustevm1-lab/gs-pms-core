@@ -20,6 +20,7 @@ Three things enforce "only used for the right reasons, nothing edited":
 from __future__ import annotations
 
 import datetime
+import os
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -67,7 +68,27 @@ class GmailNotAuthorizedError(Exception):
     """
 
 
+def _seed_token_from_env() -> None:
+    """Materializes gmail_token.json from GS_PMS_GMAIL_TOKEN_JSON if the file
+    isn't already there - the same ephemeral-filesystem problem SQLite had on
+    Render's free tier (a redeploy wipes any file not baked into the image),
+    solved the same way: keep the durable copy somewhere that survives a
+    redeploy, then write it to disk at startup. The refresh_token inside it
+    is long-lived, so load_credentials() can mint a fresh access_token below
+    even though the seeded one is likely already expired by the time this
+    runs - no new human consent needed on every deploy.
+    """
+    if TOKEN_PATH.exists():
+        return
+
+    raw = os.environ.get("GS_PMS_GMAIL_TOKEN_JSON")
+    if raw:
+        TOKEN_PATH.write_text(raw)
+
+
 def load_credentials() -> Credentials:
+    _seed_token_from_env()
+
     if not TOKEN_PATH.exists():
         raise GmailNotAuthorizedError(
             f"No {TOKEN_PATH.name} found. Run scripts/gmail_authorize.py first "

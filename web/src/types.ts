@@ -240,3 +240,23 @@ export type FeedSyncResult = {
   skipped: string[];
   warnings: string[];
 };
+
+export type SyncHealth = {
+  job_type: SyncJobType;
+  last_status: SyncRunStatus | null;
+  last_finished_at: string | null;
+  last_summary: string | null;
+  failures_last_24h: number;
+};
+
+export type OversightSummary = {
+  recent_activity: AuditLogEntry[];
+  sync_health: SyncHealth[];
+  pending_kamm_review_count: number;
+  pending_shared_queue_count: number;
+  pending_housekeeping_count: number;
+  unpaid_reservation_count: number;
+  active_reservation_count: number;
+  total_apartments: number;
+  total_guests: number;
+};

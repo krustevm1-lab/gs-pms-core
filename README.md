@@ -300,3 +300,23 @@ npm run dev
   the note is already present in `reservation.notes` (`test_reprocessing_the_same_email_does_not_duplicate_the_note`
   locks this in). Also cleaned up the 3 real reservations already corrupted by this in production
   (deduplicated in place, no other note content was mixed in on any of them).
+- **Admin-only Oversight page** (2026-08-17): one screen combining recent manual activity from both
+  accounts, per-job sync health (last status, last run, failures in the last 24h), and every operator
+  queue's pending count (KAMM Review, Shared Queue, Housekeeping, unpaid reservations) - built so the
+  whole system's state is visible without clicking through five separate pages. `oversight.py` is pure
+  read aggregation over existing tables, nothing new to maintain.
+- **Building the Oversight page immediately surfaced two real production bugs**, which is exactly what
+  it's for:
+  - The "clean up the live database" step from the duplicate-note fix above had actually run against a
+    stale **local SQLite copy**, not the real Neon database - a scratch-script bug (`load_dotenv()`
+    with no path resolves relative to the *calling script's own location*, not the shell's working
+    directory, so it silently missed `.env` and fell back to the local SQLite default). The real Neon
+    reservations were still duplicated (now 10x, one more sync cycle having run before the code fix
+    deployed) until this was caught and fixed for real.
+  - **Gmail sync had been failing in production for ~18 hours** (since 2026-08-16 17:55 UTC,
+    `"Gmail not authorized."` on every KAMM/Airbnb attempt) - `gmail_token.json` lives on disk
+    (`gmail_client.py`), and Render's free tier has an ephemeral filesystem, so every redeploy wipes it
+    (the same problem SQLite had, solved the same way for the database). Fixed by seeding the token
+    file from a `GS_PMS_GMAIL_TOKEN_JSON` env var at startup when the file's missing
+    (`_seed_token_from_env()`) - the refresh_token inside it is long-lived, so this survives every
+    future redeploy without a human re-doing the Google consent screen each time.

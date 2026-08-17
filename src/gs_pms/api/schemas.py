@@ -258,3 +258,23 @@ class DashboardSummaryOut(BaseModel):
     active_reservation_count: int
     pending_kamm_review_count: int
     channel_mix: dict[Channel, int]
+
+
+class SyncHealthOut(BaseModel):
+    job_type: SyncJobType
+    last_status: SyncRunStatus | None
+    last_finished_at: datetime.datetime | None
+    last_summary: str | None
+    failures_last_24h: int
+
+
+class OversightSummaryOut(BaseModel):
+    recent_activity: list[AuditLogEntryOut]
+    sync_health: list[SyncHealthOut]
+    pending_kamm_review_count: int
+    pending_shared_queue_count: int
+    pending_housekeeping_count: int
+    unpaid_reservation_count: int
+    active_reservation_count: int
+    total_apartments: int
+    total_guests: int

@@ -50,6 +50,29 @@ def test_enriches_existing_reservation_on_exact_date_match(seeded_session):
     assert guest.full_name == "Mario Neaca"
 
 
+def test_reprocessing_the_same_email_does_not_duplicate_the_note(seeded_session):
+    a5 = _get_apartment(seeded_session, "A5")
+
+    upsert_reservation_from_external(
+        seeded_session,
+        channel=Channel.BOOKING,
+        external_reservation_id="BOOKING-1",
+        apartment_id=a5.id,
+        check_in=datetime.date(2026, 8, 15),
+        check_out=datetime.date(2026, 8, 19),
+    )
+    seeded_session.commit()
+
+    # The scheduler (every 15 min) and the login-triggered sync both re-run the
+    # same fixed Gmail queries, so the same confirmation email gets handed to
+    # this function repeatedly - enrichment must be idempotent, not just append.
+    process_airbnb_confirmation_email(seeded_session, REAL_SUBJECT, REAL_BODY, RECEIVED_AT)
+    outcome = process_airbnb_confirmation_email(seeded_session, REAL_SUBJECT, REAL_BODY, RECEIVED_AT)
+    outcome = process_airbnb_confirmation_email(seeded_session, REAL_SUBJECT, REAL_BODY, RECEIVED_AT)
+
+    assert outcome.reservation.notes.count("HM933AZM5C") == 1
+
+
 def test_queues_for_review_when_no_reservation_matches_dates(seeded_session):
     outcome = process_airbnb_confirmation_email(seeded_session, REAL_SUBJECT, REAL_BODY, RECEIVED_AT)
 

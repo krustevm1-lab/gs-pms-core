@@ -291,3 +291,12 @@ npm run dev
   KAMM Review, since triggering a sync is an operational action, not system config. Enforced on both
   ends: the backend 403s (`test_roles.py`), and the frontend hides the nav links and redirects away
   from the URL directly (`App.tsx`'s `AdminRoute`) so Manager never hits a broken page.
+- **Fixed a real duplicate-note bug** (2026-08-17), caught live on the Reservations page: Airbnb
+  confirmation enrichment (`airbnb_email_import.py`'s `_enrich_reservation`) unconditionally appended
+  its "Confirmed by Airbnb email (confirmation code X)." note every time it ran, with no check for
+  whether that note was already there. Since the same fixed Gmail query gets re-run by both the
+  15-minute scheduler and the login-triggered sync, the same email got reprocessed repeatedly, and the
+  identical note piled up 8-9 times in a row on the same reservation. Fixed by skipping the append when
+  the note is already present in `reservation.notes` (`test_reprocessing_the_same_email_does_not_duplicate_the_note`
+  locks this in). Also cleaned up the 3 real reservations already corrupted by this in production
+  (deduplicated in place, no other note content was mixed in on any of them).

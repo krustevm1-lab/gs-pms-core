@@ -126,7 +126,8 @@ def _enrich_reservation(
         reservation.currency = parsed.currency
 
     note = f"Confirmed by Airbnb email (confirmation code {parsed.confirmation_code})."
-    reservation.notes = f"{reservation.notes}\n{note}" if reservation.notes else note
+    if not reservation.notes or note not in reservation.notes:
+        reservation.notes = f"{reservation.notes}\n{note}" if reservation.notes else note
 
     session.flush()
 

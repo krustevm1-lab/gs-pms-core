@@ -111,7 +111,8 @@ export type AuditAction =
   | "RESERVATION_UPDATED"
   | "RESERVATION_CANCELLED"
   | "KAMM_ITEM_RESOLVED"
-  | "SHARED_ASSIGNMENT_RESOLVED";
+  | "SHARED_ASSIGNMENT_RESOLVED"
+  | "USER_ACCESS_TOGGLED";
 
 export type AuditLogEntry = {
   id: number;
@@ -247,6 +248,14 @@ export type SyncHealth = {
   last_finished_at: string | null;
   last_summary: string | null;
   failures_last_24h: number;
+};
+
+export type UserAccount = {
+  id: string;
+  username: string;
+  display_name: string;
+  role: UserRole;
+  active: boolean;
 };
 
 export type OversightSummary = {

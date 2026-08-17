@@ -13,6 +13,7 @@ from gs_pms.domain.enums import (
     SharedDecision,
     SyncJobType,
     SyncRunStatus,
+    UserRole,
 )
 
 
@@ -43,6 +44,20 @@ class GuestOut(BaseModel):
 class GuestUpdateIn(BaseModel):
     phone: str | None = None
     email: str | None = None
+
+
+class UserAccountOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    username: str
+    display_name: str
+    role: UserRole
+    active: bool
+
+
+class UserAccountUpdateIn(BaseModel):
+    active: bool
 
 
 class ReservationOut(BaseModel):

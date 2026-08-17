@@ -67,7 +67,7 @@ def _current_user_out(request: Request, session: Session) -> UserOut | None:
 
     user = session.get(User, user_id)
 
-    if user is None:
+    if user is None or not user.active:
         return None
 
     return UserOut(id=user.id, username=user.username, display_name=user.display_name, role=user.role)
@@ -85,6 +85,12 @@ def login(
     ).scalar_one_or_none()
 
     if user is None or not verify_password(payload.password, user.password_hash):
+        return SessionOut(authenticated=False)
+
+    # Deactivated accounts fail login the same way a wrong password does -
+    # require_active_session would 401 them on the very next request anyway,
+    # this just avoids handing out a cookie that can't do anything.
+    if not user.active:
         return SessionOut(authenticated=False)
 
     response.set_cookie(

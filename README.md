@@ -320,3 +320,15 @@ npm run dev
     file from a `GS_PMS_GMAIL_TOKEN_JSON` env var at startup when the file's missing
     (`_seed_token_from_env()`) - the refresh_token inside it is long-lived, so this survives every
     future redeploy without a human re-doing the Google consent screen each time.
+- **Admin can now kill a Manager's access instantly** (2026-08-17): `User.active`, checked on every
+  single request via `require_active_session` (`api/deps.py`), not just at login - a signed session
+  cookie can't be revoked once issued, so it stays valid until it expires (up to 12h) regardless of
+  what happens to the account, unless every request re-checks the account's live state. New **Users**
+  page (Admin-only): toggle any account's access, reactivate it just as instantly, self-deactivation
+  blocked (an admin can't lock themselves out), every toggle recorded in the audit log. Real bug caught
+  while shipping this: Postgres enforces `AuditAction` as a native enum type, and adding a new Python
+  enum member (`USER_ACCESS_TOGGLED`) doesn't touch the existing DB type on its own - Alembic's
+  autogenerate doesn't diff enum values at all, so the migration had to be hand-written
+  (`ALTER TYPE auditaction ADD VALUE`). Caught immediately by testing against real Neon data before
+  calling it done, not just the SQLite-backed test suite (SQLite stores `Enum` columns as plain
+  `VARCHAR`, so this class of bug is invisible to it).

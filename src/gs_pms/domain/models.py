@@ -358,5 +358,10 @@ class User(Base):
     display_name: Mapped[str] = mapped_column(String)
     password_hash: Mapped[str] = mapped_column(String)
     role: Mapped[UserRole] = mapped_column(Enum(UserRole))
+    # The kill switch: checked on every request (see require_active_session
+    # in api/deps.py), not just at login - a signed session cookie can't be
+    # revoked once issued, so cutting access off immediately (not just
+    # blocking the next login) means checking this on every single request.
+    active: Mapped[bool] = mapped_column(default=True)
 
     created_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)

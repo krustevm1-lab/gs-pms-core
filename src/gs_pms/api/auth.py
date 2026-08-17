@@ -4,10 +4,16 @@ cookie carrying the logged-in user's id ("user_id.expires_at.signature").
 Two users exist today (see seed.py's seed_users): Manager and Admin, each
 with their own password - real per-person accounts, not the single shared
 password this replaced. require_auth/is_authenticated stay DB-free (they
-only verify the token's signature and expiry) so every protected route
-doesn't pay for a lookup; get_current_user_id (used where the caller needs
-to know *who*, e.g. for the audit log) is the one that resolves to a real
-user id, verified the same way.
+only verify the token's signature and expiry); get_current_user_id (used
+where the caller needs to know *who*, e.g. for the audit log) is the one
+that resolves to a real user id, verified the same way.
+
+A signed token alone can't be revoked once issued, though - it's valid
+until it expires (up to SESSION_DURATION_SECONDS later) regardless of what
+happens to the account in the meantime. The actual access-revocation gate
+used on every protected route is api/deps.py's require_active_session,
+which adds the one DB check this module deliberately avoids (User.active),
+since instant revocation is impossible without it.
 """
 
 from __future__ import annotations

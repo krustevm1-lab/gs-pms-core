@@ -19,6 +19,7 @@ import type {
   SharedResolveResult,
   SyncRun,
   UnmatchedImportItem,
+  UserAccount,
 } from "./types";
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
@@ -150,6 +151,14 @@ export function getSyncRuns(): Promise<SyncRun[]> {
 
 export function getOversightSummary(): Promise<OversightSummary> {
   return request("/oversight/summary");
+}
+
+export function getUsers(): Promise<UserAccount[]> {
+  return request("/users");
+}
+
+export function setUserActive(id: string, active: boolean): Promise<UserAccount> {
+  return request(`/users/${id}`, { method: "PATCH", body: JSON.stringify({ active }) });
 }
 
 export function getGuests(): Promise<Guest[]> {

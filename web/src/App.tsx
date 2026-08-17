@@ -13,7 +13,8 @@ import {
   Rss,
   Sparkles,
   Sun,
-  Users,
+  UserCog,
+  Users as UsersIcon,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Navigate, NavLink, Route, Routes } from "react-router-dom";
@@ -34,6 +35,7 @@ import Oversight from "./pages/Oversight";
 import Reservations from "./pages/Reservations";
 import SharedQueue from "./pages/SharedQueue";
 import SyncRuns from "./pages/SyncRuns";
+import Users from "./pages/Users";
 import { useTheme } from "./theme";
 import type { User } from "./types";
 
@@ -113,7 +115,7 @@ export default function App() {
             Reservations
           </NavLink>
           <NavLink to="/guests" className={navLinkClass}>
-            <Users size={16} />
+            <UsersIcon size={16} />
             Guests
           </NavLink>
           <NavLink to="/apartments" className={navLinkClass}>
@@ -148,6 +150,12 @@ export default function App() {
             <NavLink to="/audit-log" className={navLinkClass}>
               <History size={16} />
               Audit Log
+            </NavLink>
+          )}
+          {isAdmin && (
+            <NavLink to="/users" className={navLinkClass}>
+              <UserCog size={16} />
+              Users
             </NavLink>
           )}
         </nav>
@@ -211,6 +219,14 @@ export default function App() {
             element={
               <AdminRoute>
                 <AuditLog />
+              </AdminRoute>
+            }
+          />
+          <Route
+            path="/users"
+            element={
+              <AdminRoute>
+                <Users />
               </AdminRoute>
             }
           />

@@ -30,10 +30,12 @@ def new_session() -> Session:
 
 
 def get_current_user(request: Request, session: Session = Depends(get_session)) -> User:
-    """Resolves the acting User - used by endpoints that record audit events,
-    where require_auth's DB-free token check isn't enough (we need the
-    actual display_name). A route using this already implies auth is
-    required, so it doesn't need require_auth as a second dependency.
+    """Resolves the acting User (and enforces the kill switch - a
+    deactivated account resolves to 401 same as no session at all) - used by
+    endpoints that record audit events, where require_active_session's plain
+    None return isn't enough (we need the actual display_name). A route
+    using this already implies auth is required, so it doesn't need
+    require_active_session as a second dependency.
     """
     user_id = get_current_user_id(request)
 
@@ -42,18 +44,30 @@ def get_current_user(request: Request, session: Session = Depends(get_session)) 
 
     user = session.get(User, user_id)
 
-    if user is None:
+    if user is None or not user.active:
         raise HTTPException(status_code=401, detail="Authentication required.")
 
     return user
 
 
+def require_active_session(request: Request, session: Session = Depends(get_session)) -> None:
+    """The real access gate for every protected route (see _protected /
+    _admin_only in app.py) - unlike require_auth (DB-free, signature+expiry
+    only), this resolves the session to a real User row and checks it
+    hasn't been deactivated. That DB lookup is the unavoidable cost of an
+    actual kill switch: a signed session cookie is valid until it expires
+    (up to 12h) no matter what happens to the account in the meantime, so
+    cutting access off immediately - not just blocking the next login -
+    means checking the account's live state on every single request.
+    """
+    get_current_user(request, session)
+
+
 def require_role(*roles: UserRole):
     """Router-level dependency factory: 403s if the logged-in user's role
-    isn't one of `roles`. Distinct from require_auth (DB-free, checks only
-    that a valid session exists) - this needs the actual User row, so it's
-    layered on top of require_auth rather than replacing it, keeping the
-    cheap auth-only check as the first gate on every protected route.
+    isn't one of `roles`. Layered on top of require_active_session rather
+    than replacing it (see app.py's _admin_only), keeping that as the first
+    gate on every protected route.
     """
 
     def _check(request: Request, session: Session = Depends(get_session)) -> None:

@@ -17,6 +17,7 @@ const ACTION_PILL: Record<AuditAction, string> = {
   RESERVATION_CANCELLED: "pill-cancelled",
   KAMM_ITEM_RESOLVED: "pill-resolved",
   SHARED_ASSIGNMENT_RESOLVED: "pill-resolved",
+  USER_ACCESS_TOGGLED: "",
 };
 
 export default function AuditLog() {

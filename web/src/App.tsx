@@ -13,7 +13,7 @@ import {
   Sun,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { NavLink, Route, Routes } from "react-router-dom";
+import { Navigate, NavLink, Route, Routes } from "react-router-dom";
 import logo from "./assets/logo.png";
 import mascot from "./assets/mascot.png";
 import { getSession, logout } from "./api";
@@ -66,6 +66,15 @@ export default function App() {
 
   const navLinkClass = ({ isActive }: { isActive: boolean }) =>
     `sidebar-link${isActive ? " active" : ""}`;
+  const isAdmin = user.role === "ADMIN";
+
+  // Backend already 403s these routes for a non-admin session (app.py's
+  // _admin_only wiring) - this is the UI-side mirror of that, so Manager
+  // never sees a broken page if they land on the URL directly (bookmark,
+  // typed URL, back button) rather than via the (already-hidden) nav link.
+  function AdminRoute({ children }: { children: React.ReactNode }) {
+    return isAdmin ? <>{children}</> : <Navigate to="/" replace />;
+  }
 
   return (
     <div className="shell">
@@ -103,18 +112,24 @@ export default function App() {
             <Layers size={16} />
             Shared Queue
           </NavLink>
-          <NavLink to="/feeds" className={navLinkClass}>
-            <Rss size={16} />
-            Feeds
-          </NavLink>
-          <NavLink to="/sync-runs" className={navLinkClass}>
-            <RefreshCw size={16} />
-            Sync Runs
-          </NavLink>
-          <NavLink to="/audit-log" className={navLinkClass}>
-            <History size={16} />
-            Audit Log
-          </NavLink>
+          {isAdmin && (
+            <NavLink to="/feeds" className={navLinkClass}>
+              <Rss size={16} />
+              Feeds
+            </NavLink>
+          )}
+          {isAdmin && (
+            <NavLink to="/sync-runs" className={navLinkClass}>
+              <RefreshCw size={16} />
+              Sync Runs
+            </NavLink>
+          )}
+          {isAdmin && (
+            <NavLink to="/audit-log" className={navLinkClass}>
+              <History size={16} />
+              Audit Log
+            </NavLink>
+          )}
         </nav>
 
         <div className="sidebar-user">
@@ -145,9 +160,30 @@ export default function App() {
           <Route path="/apartments" element={<Apartments />} />
           <Route path="/kamm-review" element={<KammReview />} />
           <Route path="/shared-queue" element={<SharedQueue />} />
-          <Route path="/feeds" element={<CalendarFeeds />} />
-          <Route path="/sync-runs" element={<SyncRuns />} />
-          <Route path="/audit-log" element={<AuditLog />} />
+          <Route
+            path="/feeds"
+            element={
+              <AdminRoute>
+                <CalendarFeeds />
+              </AdminRoute>
+            }
+          />
+          <Route
+            path="/sync-runs"
+            element={
+              <AdminRoute>
+                <SyncRuns />
+              </AdminRoute>
+            }
+          />
+          <Route
+            path="/audit-log"
+            element={
+              <AdminRoute>
+                <AuditLog />
+              </AdminRoute>
+            }
+          />
         </Routes>
       </main>
     </div>

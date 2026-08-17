@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from gs_pms.api.auth import get_current_user_id
 from gs_pms.db import PROJECT_ROOT, get_database_url, make_engine, make_session_factory
+from gs_pms.domain.enums import UserRole
 from gs_pms.domain.models import Organization, User
 from gs_pms.seed import seed_portfolio, seed_users
 
@@ -45,6 +46,23 @@ def get_current_user(request: Request, session: Session = Depends(get_session)) 
         raise HTTPException(status_code=401, detail="Authentication required.")
 
     return user
+
+
+def require_role(*roles: UserRole):
+    """Router-level dependency factory: 403s if the logged-in user's role
+    isn't one of `roles`. Distinct from require_auth (DB-free, checks only
+    that a valid session exists) - this needs the actual User row, so it's
+    layered on top of require_auth rather than replacing it, keeping the
+    cheap auth-only check as the first gate on every protected route.
+    """
+
+    def _check(request: Request, session: Session = Depends(get_session)) -> None:
+        user = get_current_user(request, session)
+
+        if user.role not in roles:
+            raise HTTPException(status_code=403, detail="You don't have access to this.")
+
+    return _check
 
 
 def run_migrations() -> None:

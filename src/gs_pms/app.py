@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
 from gs_pms.api.auth import require_auth  # noqa: E402
-from gs_pms.api.deps import init_and_seed_if_empty  # noqa: E402
+from gs_pms.api.deps import init_and_seed_if_empty, require_role  # noqa: E402
 from gs_pms.api.routers import (  # noqa: E402
     apartments,
     audit,
@@ -23,6 +23,7 @@ from gs_pms.api.routers import (  # noqa: E402
     shared_queue,
     sync_runs,
 )
+from gs_pms.domain.enums import UserRole  # noqa: E402
 from gs_pms.scheduler import shutdown_scheduler, start_scheduler  # noqa: E402
 
 
@@ -58,16 +59,22 @@ app.add_middleware(
 app.include_router(auth.router)
 
 _protected = [Depends(require_auth)]
+# Admin-only: the technical/system-config surface (feed URLs, sync history,
+# the append-only audit trail) - Manager gets the day-to-day operational
+# pages. Layered on top of require_auth rather than replacing it (see
+# require_role's docstring).
+_admin_only = [Depends(require_auth), Depends(require_role(UserRole.ADMIN))]
+
 app.include_router(apartments.router, dependencies=_protected)
 app.include_router(reservations.router, dependencies=_protected)
 app.include_router(kamm_review.router, dependencies=_protected)
 app.include_router(dashboard.router, dependencies=_protected)
-app.include_router(audit.router, dependencies=_protected)
+app.include_router(audit.router, dependencies=_admin_only)
 app.include_router(shared_queue.router, dependencies=_protected)
-app.include_router(channel_listings.router, dependencies=_protected)
-app.include_router(shared_groups.router, dependencies=_protected)
+app.include_router(channel_listings.router, dependencies=_admin_only)
+app.include_router(shared_groups.router, dependencies=_admin_only)
 app.include_router(gmail_sync.router, dependencies=_protected)
-app.include_router(sync_runs.router, dependencies=_protected)
+app.include_router(sync_runs.router, dependencies=_admin_only)
 
 
 @app.get("/health")

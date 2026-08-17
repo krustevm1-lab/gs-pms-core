@@ -72,6 +72,9 @@ def test_creating_a_reservation_writes_an_audit_entry(client: TestClient):
 
 
 def test_audit_entry_records_which_account_took_the_action(client: TestClient):
+    """The audit log itself is admin-only (see app.py's _admin_only wiring),
+    but any account's actions still get correctly attributed in it - create
+    as Manager, read back as Admin."""
     client.post("/auth/logout")
     client.post("/auth/login", json={"username": "manager", "password": "test-password"})
 
@@ -85,6 +88,9 @@ def test_audit_entry_records_which_account_took_the_action(client: TestClient):
             "check_out": "2026-09-15",
         },
     )
+
+    client.post("/auth/logout")
+    client.post("/auth/login", json={"username": "admin", "password": "test-password"})
 
     entries = client.get("/audit").json()
 

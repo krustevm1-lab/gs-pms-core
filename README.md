@@ -275,5 +275,10 @@ npm run dev
 - The KAMM Review queue has real items waiting on operator resolution (28 as of 2026-08-16 — the
   scheduler's first run against the real inbox surfaced 19 KAMM Booking + 4 Airbnb items in a single
   pass, on top of what was already there).
-- Only two accounts exist (Manager, Admin); no broader roles/permissions system yet — both currently
-  have identical access, `role` on `User` is identity-only for now.
+- **Real roles/permissions now exist** (2026-08-16): `require_role()` in `api/deps.py`, layered on top
+  of `require_auth` rather than replacing it. Admin keeps the technical/system-config surface (Feeds,
+  Sync Runs, Audit Log); Manager gets the day-to-day operational pages (Dashboard, Calendar,
+  Reservations, Apartments, KAMM Review, Shared Queue) — including the Gmail "sync now" buttons on
+  KAMM Review, since triggering a sync is an operational action, not system config. Enforced on both
+  ends: the backend 403s (`test_roles.py`), and the frontend hides the nav links and redirects away
+  from the URL directly (`App.tsx`'s `AdminRoute`) so Manager never hits a broken page.

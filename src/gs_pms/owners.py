@@ -4,7 +4,9 @@ in range, so the register always has a place for it), one row per active
 reservation inside, with the 60/40 net revenue split already computed.
 Nothing here is stored; it's all derived live from Reservation (price,
 commission, breakfast) so there's no separate ledger table to keep in sync
-- same lazy-computation approach as housekeeping.py.
+- same lazy-computation approach as housekeeping.py. Neto is price minus
+commission minus breakfast (breakfast is a cost that comes out of the
+split, not a bonus on top of it).
 """
 
 from __future__ import annotations
@@ -110,7 +112,8 @@ def build_owner_ledger(
             neto = owner_share = manager_share = None
             if reservation.price is not None:
                 commission = reservation.commission or decimal.Decimal("0")
-                neto = reservation.price - commission
+                breakfast = reservation.breakfast or decimal.Decimal("0")
+                neto = reservation.price - commission - breakfast
                 owner_share = (neto * OWNER_SHARE).quantize(_CENTS)
                 manager_share = (neto * MANAGER_SHARE).quantize(_CENTS)
 

@@ -81,9 +81,9 @@ def test_owner_ledger_computes_the_split_end_to_end(client: TestClient):
     row = group["rows"][0]
     assert row["nights"] == 3
     assert row["breakfast"] == "20.00"
-    assert row["neto"] == "250.00"
-    assert row["owner_share"] == "150.00"
-    assert row["manager_share"] == "100.00"
+    assert row["neto"] == "230.00"
+    assert row["owner_share"] == "138.00"
+    assert row["manager_share"] == "92.00"
 
 
 def test_manager_can_read_the_owner_ledger(client: TestClient):

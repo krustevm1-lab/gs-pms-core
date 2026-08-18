@@ -124,14 +124,25 @@ entity (an apartment can have one; G2/G6 each have their own section rather than
 though they share one Airbnb owner name and one shared-inventory group), and a `GET /owner-ledger`
 that computes - live, from existing `Reservation` data, nothing stored in a separate table - one row
 per active booking: nights, price, commission, a manually-entered `breakfast` charge (same pattern as
-the existing `paid`/`amount_paid` flag, never comes from an OTA feed), neto (`price - commission`), and
-the fixed 60/40 owner/manager split of neto. The **Owners** page (Manager or Admin) is grouped by
+the existing `paid`/`amount_paid` flag, never comes from an OTA feed), neto (`price - commission - breakfast`),
+and the fixed 60/40 owner/manager split of neto. The **Owners** page (Manager or Admin) is grouped by
 apartment, not owner - matching the spreadsheet habit of one section per apartment - with every apartment
 in the portfolio getting a collapsible section (a summary line showing owner name, booking count, and
 the summed 60% owner-share total; expand for the full reservation table with an editable breakfast cell),
 even ones with zero bookings in range, so an apartment is never missing from the register. Owner-less
 apartments show "Unassigned" rather than being hidden. Owner assignment happens from the Apartments page
 (free-text name, resolved to an `Owner` row by exact-match-or-create, same pattern as guest names).
+
+**Reservations page redesigned as the full spreadsheet-style register** (2026-08-18): the `/reservations`
+table now mirrors the old register's column order - firma (organization), guest, platform (channel badge,
+or the `negotiated_by` name for DIRECT bookings), a static "Accommodation (100%)" service label (there's
+only ever one service type right now), apartment, check-in/out, nights, a computed price-per-night
+(whole price / nights), the whole price, commission, an editable breakfast cell, the apartment's owner,
+the fixed 60% owner rate, and the computed owner-sum/firma-sum (same `price - commission - breakfast`
+split as the Owners ledger, computed client-side per row from data the page already has - not a new
+endpoint). Guest name, payment, and breakfast stay inline-editable in place, matching the existing
+cell-edit pattern. This also surfaced the breakfast-inclusive split formula change above: previously
+the owner ledger's neto ignored breakfast entirely, which was a real gap now fixed everywhere.
 
 ## What's here
 

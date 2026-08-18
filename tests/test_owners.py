@@ -46,9 +46,9 @@ def test_ledger_computes_neto_and_60_40_split(seeded_session):
     assert row.price == decimal.Decimal("300.00")
     assert row.commission == decimal.Decimal("50.00")
     assert row.breakfast == decimal.Decimal("20.00")
-    assert row.neto == decimal.Decimal("250.00")
-    assert row.owner_share == decimal.Decimal("150.00")
-    assert row.manager_share == decimal.Decimal("100.00")
+    assert row.neto == decimal.Decimal("230.00")
+    assert row.owner_share == decimal.Decimal("138.00")
+    assert row.manager_share == decimal.Decimal("92.00")
 
 
 def test_every_apartment_gets_a_section_even_with_no_bookings(seeded_session):

@@ -174,9 +174,9 @@ class Reservation(Base):
 
     # Manually entered, like paid/amount_paid - never comes from an OTA feed
     # or email, only ever known once someone actually charges it. Used by
-    # the owner ledger (owners.py): neto = price - commission, independent
-    # of breakfast, but breakfast is tracked on its own column per the
-    # existing register format (a distinct line, not folded into price).
+    # the owner ledger (owners.py): neto = price - commission - breakfast,
+    # tracked on its own column per the existing register format (a
+    # distinct line, not folded into price).
     breakfast: Mapped[decimal.Decimal | None] = mapped_column(Numeric(10, 2), nullable=True)
 
     shared_inventory_group_id: Mapped[str | None] = mapped_column(

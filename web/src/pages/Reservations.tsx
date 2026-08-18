@@ -6,6 +6,7 @@ import {
   createReservation,
   getApartments,
   getReservations,
+  updateReservationBreakfast,
   updateReservationGuest,
   updateReservationPayment,
 } from "../api";
@@ -15,6 +16,27 @@ import { useToast } from "../toast";
 import type { Apartment, Channel, Reservation } from "../types";
 
 const CHANNELS: Channel[] = ["DIRECT", "BOOKING", "AIRBNB"];
+
+// Matches the fixed split used by the owner ledger (owners.py): neto is
+// price minus commission minus breakfast, owner gets 60% of that, the
+// company (firma) gets 40% - same staple rate for every apartment.
+const OWNER_SHARE = 0.6;
+const FIRMA_SHARE = 0.4;
+
+function nightsBetween(checkIn: string, checkOut: string): number {
+  const ms = new Date(checkOut).getTime() - new Date(checkIn).getTime();
+  return Math.round(ms / (1000 * 60 * 60 * 24));
+}
+
+function money(value: number | null): string {
+  return value === null ? "—" : value.toFixed(2);
+}
+
+function splitFor(price: string | null, commission: string | null, breakfast: string | null) {
+  if (!price) return { neto: null, ownerSum: null, firmaSum: null };
+  const neto = Number(price) - (commission ? Number(commission) : 0) - (breakfast ? Number(breakfast) : 0);
+  return { neto, ownerSum: neto * OWNER_SHARE, firmaSum: neto * FIRMA_SHARE };
+}
 
 export default function Reservations() {
   const showToast = useToast();
@@ -31,6 +53,9 @@ export default function Reservations() {
   const [editingPaymentId, setEditingPaymentId] = useState<string | null>(null);
   const [paymentDraft, setPaymentDraft] = useState({ paid: false, amount: "" });
   const [savingPaymentId, setSavingPaymentId] = useState<string | null>(null);
+  const [editingBreakfastId, setEditingBreakfastId] = useState<string | null>(null);
+  const [breakfastDraft, setBreakfastDraft] = useState("");
+  const [savingBreakfastId, setSavingBreakfastId] = useState<string | null>(null);
 
   const [form, setForm] = useState({
     apartment_id: "",
@@ -44,6 +69,8 @@ export default function Reservations() {
     commission: "",
     currency: "BGN",
   });
+
+  const apartmentById = new Map(apartments.map((a) => [a.id, a]));
 
   function refresh(apartmentId: string) {
     setLoading(true);
@@ -152,6 +179,25 @@ export default function Reservations() {
       showToast(err instanceof Error ? err.message : "Could not update payment.", "error");
     } finally {
       setSavingPaymentId(null);
+    }
+  }
+
+  function startEditingBreakfast(r: Reservation) {
+    setEditingBreakfastId(r.id);
+    setBreakfastDraft(r.breakfast ?? "");
+  }
+
+  async function saveBreakfastEdit(id: string) {
+    setSavingBreakfastId(id);
+    try {
+      const updated = await updateReservationBreakfast(id, breakfastDraft ? Number(breakfastDraft) : null);
+      setReservations((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
+      setEditingBreakfastId(null);
+      showToast("Breakfast charge saved.");
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Could not save.", "error");
+    } finally {
+      setSavingBreakfastId(null);
     }
   }
 
@@ -304,129 +350,193 @@ export default function Reservations() {
         ) : reservations.length === 0 ? (
           <EmptyState title="No reservations yet" subtitle="The sea is calm… for now." />
         ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>Apartment</th>
-                <th>Channel</th>
-                <th>Guest</th>
-                <th>Check-in</th>
-                <th>Check-out</th>
-                <th>Status</th>
-                <th>Price</th>
-                <th>Commission</th>
-                <th>Paid</th>
-                <th>Notes</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {reservations.map((r) => (
-                <tr key={r.id} className={r.status === "CANCELLED" ? "muted" : ""}>
-                  <td>{r.apartment_code}</td>
-                  <td>
-                    <span className={`channel-badge channel-badge-${r.channel}`}>{r.channel}</span>
-                  </td>
-                  <td>
-                    {editingGuestId === r.id ? (
-                      <div className="inline-edit-row">
-                        <input
-                          type="text"
-                          value={guestEditDraft}
-                          onChange={(e) => setGuestEditDraft(e.target.value)}
-                          onKeyDown={(e) => e.key === "Escape" && setEditingGuestId(null)}
-                          autoFocus
-                        />
-                        <button
-                          className="icon-button"
-                          onClick={() => saveGuestEdit(r.id)}
-                          disabled={savingGuestId === r.id}
-                          aria-label="Save"
-                        >
-                          <Check size={13} />
-                        </button>
-                        <button
-                          className="icon-button"
-                          onClick={() => setEditingGuestId(null)}
-                          aria-label="Cancel edit"
-                        >
-                          <X size={13} />
-                        </button>
-                      </div>
-                    ) : (
-                      <button className="cell-edit-trigger" onClick={() => startEditingGuest(r)}>
-                        {r.guest_name ?? "—"}
-                        <Pencil size={12} />
-                      </button>
-                    )}
-                  </td>
-                  <td className="date-col">{r.check_in}</td>
-                  <td className="date-col">{r.check_out}</td>
-                  <td>
-                    <span className={`pill ${r.status === "ACTIVE" ? "pill-active" : "pill-cancelled"}`}>
-                      {r.status}
-                    </span>
-                  </td>
-                  <td>{r.price ? `${r.price} ${r.currency ?? ""}`.trim() : "—"}</td>
-                  <td>{r.commission ? `${r.commission} ${r.currency ?? ""}`.trim() : "—"}</td>
-                  <td>
-                    {editingPaymentId === r.id ? (
-                      <div className="inline-edit-row">
-                        <label className="payment-edit-checkbox">
-                          <input
-                            type="checkbox"
-                            checked={paymentDraft.paid}
-                            onChange={(e) => setPaymentDraft({ ...paymentDraft, paid: e.target.checked })}
-                          />
-                          Paid
-                        </label>
-                        <input
-                          type="number"
-                          step="0.01"
-                          min="0"
-                          value={paymentDraft.amount}
-                          onChange={(e) => setPaymentDraft({ ...paymentDraft, amount: e.target.value })}
-                          placeholder="Amount"
-                          className="payment-edit-amount"
-                        />
-                        <button
-                          className="icon-button"
-                          onClick={() => savePaymentEdit(r.id)}
-                          disabled={savingPaymentId === r.id}
-                          aria-label="Save"
-                        >
-                          <Check size={13} />
-                        </button>
-                        <button
-                          className="icon-button"
-                          onClick={() => setEditingPaymentId(null)}
-                          aria-label="Cancel edit"
-                        >
-                          <X size={13} />
-                        </button>
-                      </div>
-                    ) : (
-                      <button className="cell-edit-trigger" onClick={() => startEditingPayment(r)}>
-                        <span className={`pill ${r.paid ? "pill-active" : "pill-pending"}`}>
-                          {r.paid ? "Paid" : "Unpaid"}
-                        </span>
-                        <Pencil size={12} />
-                      </button>
-                    )}
-                  </td>
-                  <td>{r.notes ?? "—"}</td>
-                  <td>
-                    {r.status === "ACTIVE" && (
-                      <button className="link-button" onClick={() => handleCancel(r.id)}>
-                        <X size={13} />
-                        Cancel
-                      </button>
-                    )}
-                  </td>
+          <div style={{ overflowX: "auto" }}>
+            <table>
+              <thead>
+                <tr>
+                  <th>Firma</th>
+                  <th>Guest</th>
+                  <th>Platform</th>
+                  <th>Service</th>
+                  <th>Apartment</th>
+                  <th>Check-in</th>
+                  <th>Check-out</th>
+                  <th>Nights</th>
+                  <th>Price/night</th>
+                  <th>Whole price</th>
+                  <th>Commission</th>
+                  <th>Breakfast</th>
+                  <th>Owner</th>
+                  <th>Owner %</th>
+                  <th>Owner sum</th>
+                  <th>Firma sum</th>
+                  <th>Status</th>
+                  <th>Paid</th>
+                  <th>Notes</th>
+                  <th></th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {reservations.map((r) => {
+                  const apartment = apartmentById.get(r.apartment_id);
+                  const nights = nightsBetween(r.check_in, r.check_out);
+                  const pricePerNight = r.price && nights > 0 ? Number(r.price) / nights : null;
+                  const { ownerSum, firmaSum } = splitFor(r.price, r.commission, r.breakfast);
+
+                  return (
+                    <tr key={r.id} className={r.status === "CANCELLED" ? "muted" : ""}>
+                      <td>{apartment?.organization.name ?? "—"}</td>
+                      <td>
+                        {editingGuestId === r.id ? (
+                          <div className="inline-edit-row">
+                            <input
+                              type="text"
+                              value={guestEditDraft}
+                              onChange={(e) => setGuestEditDraft(e.target.value)}
+                              onKeyDown={(e) => e.key === "Escape" && setEditingGuestId(null)}
+                              autoFocus
+                            />
+                            <button
+                              className="icon-button"
+                              onClick={() => saveGuestEdit(r.id)}
+                              disabled={savingGuestId === r.id}
+                              aria-label="Save"
+                            >
+                              <Check size={13} />
+                            </button>
+                            <button
+                              className="icon-button"
+                              onClick={() => setEditingGuestId(null)}
+                              aria-label="Cancel edit"
+                            >
+                              <X size={13} />
+                            </button>
+                          </div>
+                        ) : (
+                          <button className="cell-edit-trigger" onClick={() => startEditingGuest(r)}>
+                            {r.guest_name ?? "—"}
+                            <Pencil size={12} />
+                          </button>
+                        )}
+                      </td>
+                      <td>
+                        {r.channel === "DIRECT" ? (
+                          r.negotiated_by ?? "Direct"
+                        ) : (
+                          <span className={`channel-badge channel-badge-${r.channel}`}>{r.channel}</span>
+                        )}
+                      </td>
+                      <td>Accommodation (100%)</td>
+                      <td>{r.apartment_code}</td>
+                      <td className="date-col">{r.check_in}</td>
+                      <td className="date-col">{r.check_out}</td>
+                      <td>{nights}</td>
+                      <td>{pricePerNight !== null ? `${pricePerNight.toFixed(2)} ${r.currency ?? ""}`.trim() : "—"}</td>
+                      <td>{r.price ? `${r.price} ${r.currency ?? ""}`.trim() : "—"}</td>
+                      <td>{r.commission ? `${r.commission} ${r.currency ?? ""}`.trim() : "—"}</td>
+                      <td>
+                        {editingBreakfastId === r.id ? (
+                          <div className="inline-edit-row">
+                            <input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              value={breakfastDraft}
+                              onChange={(e) => setBreakfastDraft(e.target.value)}
+                              autoFocus
+                            />
+                            <button
+                              className="icon-button"
+                              onClick={() => saveBreakfastEdit(r.id)}
+                              disabled={savingBreakfastId === r.id}
+                              aria-label="Save"
+                            >
+                              <Check size={13} />
+                            </button>
+                            <button
+                              className="icon-button"
+                              onClick={() => setEditingBreakfastId(null)}
+                              aria-label="Cancel edit"
+                            >
+                              <X size={13} />
+                            </button>
+                          </div>
+                        ) : (
+                          <button className="cell-edit-trigger" onClick={() => startEditingBreakfast(r)}>
+                            {r.breakfast ?? "—"}
+                            <Pencil size={12} />
+                          </button>
+                        )}
+                      </td>
+                      <td>{apartment?.owner?.name ?? "Unassigned"}</td>
+                      <td>60%</td>
+                      <td>{money(ownerSum)}</td>
+                      <td>{money(firmaSum)}</td>
+                      <td>
+                        <span className={`pill ${r.status === "ACTIVE" ? "pill-active" : "pill-cancelled"}`}>
+                          {r.status}
+                        </span>
+                      </td>
+                      <td>
+                        {editingPaymentId === r.id ? (
+                          <div className="inline-edit-row">
+                            <label className="payment-edit-checkbox">
+                              <input
+                                type="checkbox"
+                                checked={paymentDraft.paid}
+                                onChange={(e) => setPaymentDraft({ ...paymentDraft, paid: e.target.checked })}
+                              />
+                              Paid
+                            </label>
+                            <input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              value={paymentDraft.amount}
+                              onChange={(e) => setPaymentDraft({ ...paymentDraft, amount: e.target.value })}
+                              placeholder="Amount"
+                              className="payment-edit-amount"
+                            />
+                            <button
+                              className="icon-button"
+                              onClick={() => savePaymentEdit(r.id)}
+                              disabled={savingPaymentId === r.id}
+                              aria-label="Save"
+                            >
+                              <Check size={13} />
+                            </button>
+                            <button
+                              className="icon-button"
+                              onClick={() => setEditingPaymentId(null)}
+                              aria-label="Cancel edit"
+                            >
+                              <X size={13} />
+                            </button>
+                          </div>
+                        ) : (
+                          <button className="cell-edit-trigger" onClick={() => startEditingPayment(r)}>
+                            <span className={`pill ${r.paid ? "pill-active" : "pill-pending"}`}>
+                              {r.paid ? "Paid" : "Unpaid"}
+                            </span>
+                            <Pencil size={12} />
+                          </button>
+                        )}
+                      </td>
+                      <td>{r.notes ?? "—"}</td>
+                      <td>
+                        {r.status === "ACTIVE" && (
+                          <button className="link-button" onClick={() => handleCancel(r.id)}>
+                            <X size={13} />
+                            Cancel
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
     </div>

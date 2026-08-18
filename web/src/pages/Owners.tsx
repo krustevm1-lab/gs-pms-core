@@ -64,7 +64,7 @@ export default function Owners() {
       <h1>Owners</h1>
       <p className="subtitle">
         One register per apartment — the same layout you'd have kept in a spreadsheet.
-        Neto is price minus commission; the owner gets 60% of neto, the manager 40%.
+        Neto is price minus commission minus breakfast; the owner gets 60% of neto, the manager 40%.
       </p>
 
       <section className="card">

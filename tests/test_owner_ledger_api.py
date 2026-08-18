@@ -76,9 +76,9 @@ def test_owner_ledger_computes_the_split_end_to_end(client: TestClient):
 
     assert response.status_code == 200
     groups = response.json()
-    group = next(g for g in groups if g["owner_name"] == "Ivan Georgiev")
+    group = next(g for g in groups if g["apartment_code"] == "A5")
+    assert group["owner_name"] == "Ivan Georgiev"
     row = group["rows"][0]
-    assert row["apartment_code"] == "A5"
     assert row["nights"] == 3
     assert row["breakfast"] == "20.00"
     assert row["neto"] == "250.00"
@@ -123,6 +123,6 @@ def test_owner_ledger_date_filter(client: TestClient):
 
     response = client.get("/owner-ledger?from_date=2026-09-01&to_date=2026-09-30")
 
-    group = next(g for g in response.json() if g["owner_name"] == "Ivan Georgiev")
+    group = next(g for g in response.json() if g["apartment_code"] == "A5")
     assert len(group["rows"]) == 1
     assert group["rows"][0]["check_in"] == "2026-09-10"

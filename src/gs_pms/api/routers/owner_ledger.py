@@ -20,11 +20,12 @@ def get_owner_ledger(
 
     return [
         OwnerLedgerGroupOut(
+            apartment_id=group.apartment_id,
+            apartment_code=group.apartment_code,
             owner_name=group.owner_name,
             rows=[
                 OwnerLedgerRowOut(
                     reservation_id=row.reservation_id,
-                    apartment_code=row.apartment_code,
                     guest_name=row.guest_name,
                     check_in=row.check_in,
                     check_out=row.check_out,

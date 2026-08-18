@@ -317,7 +317,6 @@ export type OversightSummary = {
 
 export type OwnerLedgerRow = {
   reservation_id: string;
-  apartment_code: string;
   guest_name: string | null;
   check_in: string;
   check_out: string;
@@ -332,6 +331,8 @@ export type OwnerLedgerRow = {
 };
 
 export type OwnerLedgerGroup = {
+  apartment_id: string;
+  apartment_code: string;
   owner_name: string;
   rows: OwnerLedgerRow[];
 };

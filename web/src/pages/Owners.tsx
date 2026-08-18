@@ -1,4 +1,4 @@
-import { Check, Pencil, Search, X } from "lucide-react";
+import { Check, ChevronRight, Pencil, Search, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { getOwnerLedger, updateReservationBreakfast } from "../api";
 import { EmptyState } from "../EmptyState";
@@ -19,6 +19,7 @@ export default function Owners() {
   const [groups, setGroups] = useState<OwnerLedgerGroup[] | null>(null);
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [editingId, setEditingId] = useState<string | null>(null);
   const [breakfastDraft, setBreakfastDraft] = useState("");
   const [savingId, setSavingId] = useState<string | null>(null);
@@ -33,6 +34,10 @@ export default function Owners() {
     event.preventDefault();
     setGroups(null);
     refresh();
+  }
+
+  function toggleExpanded(apartmentId: string) {
+    setExpanded((prev) => ({ ...prev, [apartmentId]: !prev[apartmentId] }));
   }
 
   function startEditing(reservationId: string, current: string | null) {
@@ -58,7 +63,7 @@ export default function Owners() {
     <div>
       <h1>Owners</h1>
       <p className="subtitle">
-        Every active booking, grouped by owner — the same register you'd have kept in a spreadsheet.
+        One register per apartment — the same layout you'd have kept in a spreadsheet.
         Neto is price minus commission; the owner gets 60% of neto, the manager 40%.
       </p>
 
@@ -85,104 +90,122 @@ export default function Owners() {
         </section>
       ) : groups.length === 0 ? (
         <section className="card">
-          <EmptyState title="Nothing here yet" subtitle="No active bookings for this date range." />
+          <EmptyState title="Nothing here yet" subtitle="No apartments in the portfolio." />
         </section>
       ) : (
-        groups.map((group) => {
-          const totalNeto = sum(group.rows.map((r) => r.neto));
-          const totalOwner = sum(group.rows.map((r) => r.owner_share));
-          const totalManager = sum(group.rows.map((r) => r.manager_share));
+        <section className="card">
+          {groups.map((group) => {
+            const isExpanded = !!expanded[group.apartment_id];
+            const totalNeto = sum(group.rows.map((r) => r.neto));
+            const totalOwner = sum(group.rows.map((r) => r.owner_share));
+            const totalManager = sum(group.rows.map((r) => r.manager_share));
 
-          return (
-            <section className="card" key={group.owner_name}>
-              <div className="row-between">
-                <h2>{group.owner_name}</h2>
-                <span className="subtitle">{group.rows.length} booking{group.rows.length === 1 ? "" : "s"}</span>
-              </div>
+            return (
+              <div key={group.apartment_id} className="listing-row">
+                <button
+                  className="apartment-group-toggle"
+                  onClick={() => toggleExpanded(group.apartment_id)}
+                  aria-expanded={isExpanded}
+                >
+                  <span className={`apartment-group-chevron${isExpanded ? " expanded" : ""}`}>
+                    <ChevronRight size={16} />
+                  </span>
+                  <strong>{group.apartment_code}</strong>
+                  <span className="subtitle">{group.owner_name}</span>
+                  <span className="subtitle">
+                    {group.rows.length} booking{group.rows.length === 1 ? "" : "s"}
+                  </span>
+                  <span className="pill">60%: {totalOwner.toFixed(2)}</span>
+                </button>
 
-              <div style={{ overflowX: "auto" }}>
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Apartment</th>
-                      <th>Guest</th>
-                      <th>Check-in</th>
-                      <th>Check-out</th>
-                      <th>Nights</th>
-                      <th>Price</th>
-                      <th>Commission</th>
-                      <th>Breakfast</th>
-                      <th>Neto</th>
-                      <th>60% (Owner)</th>
-                      <th>40% (Manager)</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {group.rows.map((row) => (
-                      <tr key={row.reservation_id}>
-                        <td>{row.apartment_code}</td>
-                        <td>{row.guest_name ?? "—"}</td>
-                        <td className="date-col">{row.check_in}</td>
-                        <td className="date-col">{row.check_out}</td>
-                        <td>{row.nights}</td>
-                        <td>{money(row.price)} {row.currency ?? ""}</td>
-                        <td>{money(row.commission)}</td>
-                        <td>
-                          {editingId === row.reservation_id ? (
-                            <div className="inline-edit-row">
-                              <input
-                                type="number"
-                                step="0.01"
-                                min="0"
-                                value={breakfastDraft}
-                                onChange={(e) => setBreakfastDraft(e.target.value)}
-                                autoFocus
-                              />
-                              <button
-                                className="icon-button"
-                                onClick={() => saveBreakfast(row.reservation_id)}
-                                disabled={savingId === row.reservation_id}
-                                aria-label="Save"
-                              >
-                                <Check size={13} />
-                              </button>
-                              <button
-                                className="icon-button"
-                                onClick={() => setEditingId(null)}
-                                aria-label="Cancel edit"
-                              >
-                                <X size={13} />
-                              </button>
-                            </div>
-                          ) : (
-                            <button
-                              className="cell-edit-trigger"
-                              onClick={() => startEditing(row.reservation_id, row.breakfast)}
-                            >
-                              {money(row.breakfast)}
-                              <Pencil size={12} />
-                            </button>
-                          )}
-                        </td>
-                        <td>{money(row.neto)}</td>
-                        <td>{money(row.owner_share)}</td>
-                        <td>{money(row.manager_share)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                  <tfoot>
-                    <tr className="owner-ledger-totals">
-                      <td colSpan={8}>Total</td>
-                      <td>{totalNeto.toFixed(2)}</td>
-                      <td>{totalOwner.toFixed(2)}</td>
-                      <td>{totalManager.toFixed(2)}</td>
-                    </tr>
-                  </tfoot>
-                </table>
+                {isExpanded && (
+                  <div style={{ overflowX: "auto" }}>
+                    {group.rows.length === 0 ? (
+                      <EmptyState title="No bookings" subtitle="No active bookings for this date range." />
+                    ) : (
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>Guest</th>
+                            <th>Check-in</th>
+                            <th>Check-out</th>
+                            <th>Nights</th>
+                            <th>Price</th>
+                            <th>Commission</th>
+                            <th>Breakfast</th>
+                            <th>Neto</th>
+                            <th>60% (Owner)</th>
+                            <th>40% (Manager)</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {group.rows.map((row) => (
+                            <tr key={row.reservation_id}>
+                              <td>{row.guest_name ?? "—"}</td>
+                              <td className="date-col">{row.check_in}</td>
+                              <td className="date-col">{row.check_out}</td>
+                              <td>{row.nights}</td>
+                              <td>{money(row.price)} {row.currency ?? ""}</td>
+                              <td>{money(row.commission)}</td>
+                              <td>
+                                {editingId === row.reservation_id ? (
+                                  <div className="inline-edit-row">
+                                    <input
+                                      type="number"
+                                      step="0.01"
+                                      min="0"
+                                      value={breakfastDraft}
+                                      onChange={(e) => setBreakfastDraft(e.target.value)}
+                                      autoFocus
+                                    />
+                                    <button
+                                      className="icon-button"
+                                      onClick={() => saveBreakfast(row.reservation_id)}
+                                      disabled={savingId === row.reservation_id}
+                                      aria-label="Save"
+                                    >
+                                      <Check size={13} />
+                                    </button>
+                                    <button
+                                      className="icon-button"
+                                      onClick={() => setEditingId(null)}
+                                      aria-label="Cancel edit"
+                                    >
+                                      <X size={13} />
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <button
+                                    className="cell-edit-trigger"
+                                    onClick={() => startEditing(row.reservation_id, row.breakfast)}
+                                  >
+                                    {money(row.breakfast)}
+                                    <Pencil size={12} />
+                                  </button>
+                                )}
+                              </td>
+                              <td>{money(row.neto)}</td>
+                              <td>{money(row.owner_share)}</td>
+                              <td>{money(row.manager_share)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                        <tfoot>
+                          <tr className="owner-ledger-totals">
+                            <td colSpan={7}>Total</td>
+                            <td>{totalNeto.toFixed(2)}</td>
+                            <td>{totalOwner.toFixed(2)}</td>
+                            <td>{totalManager.toFixed(2)}</td>
+                          </tr>
+                        </tfoot>
+                      </table>
+                    )}
+                  </div>
+                )}
               </div>
-            </section>
-          );
-        })
+            );
+          })}
+        </section>
       )}
     </div>
   );

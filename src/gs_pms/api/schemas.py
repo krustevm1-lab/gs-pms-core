@@ -355,7 +355,6 @@ class BookingRequestRejectIn(BaseModel):
 
 class OwnerLedgerRowOut(BaseModel):
     reservation_id: str
-    apartment_code: str
     guest_name: str | None
     check_in: datetime.date
     check_out: datetime.date
@@ -370,5 +369,7 @@ class OwnerLedgerRowOut(BaseModel):
 
 
 class OwnerLedgerGroupOut(BaseModel):
+    apartment_id: str
+    apartment_code: str
     owner_name: str
     rows: list[OwnerLedgerRowOut]

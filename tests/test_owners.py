@@ -13,6 +13,10 @@ def _apartment(session, code: str) -> Apartment:
     return session.execute(select(Apartment).where(Apartment.code == code)).scalar_one()
 
 
+def _group_for(groups, code: str):
+    return next(g for g in groups if g.apartment_code == code)
+
+
 def test_get_or_create_owner_matches_by_exact_name(seeded_session):
     first = get_or_create_owner(seeded_session, "Ivan Georgiev")
     second = get_or_create_owner(seeded_session, "Ivan Georgiev")
@@ -35,7 +39,8 @@ def test_ledger_computes_neto_and_60_40_split(seeded_session):
 
     groups = build_owner_ledger(seeded_session)
 
-    group = next(g for g in groups if g.owner_name == "Ivan Georgiev")
+    group = _group_for(groups, "A5")
+    assert group.owner_name == "Ivan Georgiev"
     row = group.rows[0]
     assert row.nights == 3
     assert row.price == decimal.Decimal("300.00")
@@ -46,24 +51,23 @@ def test_ledger_computes_neto_and_60_40_split(seeded_session):
     assert row.manager_share == decimal.Decimal("100.00")
 
 
-def test_reservations_on_apartments_without_an_owner_group_as_unassigned(seeded_session):
+def test_every_apartment_gets_a_section_even_with_no_bookings(seeded_session):
+    groups = build_owner_ledger(seeded_session)
+
+    a5_group = _group_for(groups, "A5")
+    assert a5_group.rows == []
+
+
+def test_apartments_without_an_owner_show_as_unassigned(seeded_session):
     a5 = _apartment(seeded_session, "A5")
     assert a5.owner_id is None
 
-    create_reservation(
-        seeded_session, apartment_id=a5.id, channel=Channel.BOOKING,
-        check_in=datetime.date(2026, 9, 1), check_out=datetime.date(2026, 9, 4),
-        price=decimal.Decimal("300.00"),
-    )
-    seeded_session.commit()
-
     groups = build_owner_ledger(seeded_session)
 
-    group = next(g for g in groups if g.owner_name == UNASSIGNED_OWNER_NAME)
-    assert group.rows[0].apartment_code == "A5"
+    assert _group_for(groups, "A5").owner_name == UNASSIGNED_OWNER_NAME
 
 
-def test_shared_apartments_can_share_one_owner(seeded_session):
+def test_shared_apartments_get_separate_sections_with_the_same_owner(seeded_session):
     g2 = _apartment(seeded_session, "G2")
     g6 = _apartment(seeded_session, "G6")
     owner = get_or_create_owner(seeded_session, "Shared Owner")
@@ -84,14 +88,16 @@ def test_shared_apartments_can_share_one_owner(seeded_session):
 
     groups = build_owner_ledger(seeded_session)
 
-    group = next(g for g in groups if g.owner_name == "Shared Owner")
-    assert {row.apartment_code for row in group.rows} == {"G2", "G6"}
+    g2_group = _group_for(groups, "G2")
+    g6_group = _group_for(groups, "G6")
+    assert g2_group.owner_name == "Shared Owner"
+    assert g6_group.owner_name == "Shared Owner"
+    assert len(g2_group.rows) == 1
+    assert len(g6_group.rows) == 1
 
 
 def test_ledger_excludes_cancelled_reservations(seeded_session):
     a5 = _apartment(seeded_session, "A5")
-    owner = get_or_create_owner(seeded_session, "Ivan Georgiev")
-    a5.owner_id = owner.id
 
     reservation = create_reservation(
         seeded_session, apartment_id=a5.id, channel=Channel.BOOKING,
@@ -103,13 +109,11 @@ def test_ledger_excludes_cancelled_reservations(seeded_session):
 
     groups = build_owner_ledger(seeded_session)
 
-    assert groups == []
+    assert _group_for(groups, "A5").rows == []
 
 
 def test_ledger_filters_by_check_in_date_range(seeded_session):
     a5 = _apartment(seeded_session, "A5")
-    owner = get_or_create_owner(seeded_session, "Ivan Georgiev")
-    a5.owner_id = owner.id
 
     create_reservation(
         seeded_session, apartment_id=a5.id, channel=Channel.BOOKING,
@@ -127,7 +131,7 @@ def test_ledger_filters_by_check_in_date_range(seeded_session):
         seeded_session, from_date=datetime.date(2026, 9, 1), to_date=datetime.date(2026, 9, 30)
     )
 
-    group = next(g for g in groups if g.owner_name == "Ivan Georgiev")
+    group = _group_for(groups, "A5")
     assert len(group.rows) == 1
     assert group.rows[0].check_in == datetime.date(2026, 9, 10)
 
@@ -143,7 +147,7 @@ def test_neto_is_none_when_price_is_missing(seeded_session):
 
     groups = build_owner_ledger(seeded_session)
 
-    row = groups[0].rows[0]
+    row = _group_for(groups, "A5").rows[0]
     assert row.price is None
     assert row.neto is None
     assert row.owner_share is None

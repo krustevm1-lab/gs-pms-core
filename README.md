@@ -120,15 +120,18 @@ static assets keyed by apartment code (`web/src/apartmentPhotos.ts`, same patter
 images) - empty for now, showing a placeholder, until real photos are provided.
 
 **Owners page - the digitized version of the old spreadsheet register** (2026-08-18): a new `Owner`
-entity (an apartment can have one, G2/G6 share one, same as they already share one shared-inventory
-group), and a `GET /owner-ledger` that computes - live, from existing `Reservation` data, nothing
-stored in a separate table - one row per active booking: nights, price, commission, a manually-entered
-`breakfast` charge (same pattern as the existing `paid`/`amount_paid` flag, never comes from an OTA
-feed), neto (`price - commission`), and the fixed 60/40 owner/manager split of neto. Grouped by owner
-on the new **Owners** page (Manager or Admin), with apartments that don't have an owner assigned yet
-grouped as "Unassigned" rather than hidden - so a booking is never silently missing from the register
-just because nobody's filled that field in. Owner assignment happens from the Apartments page (free-text
-name, resolved to an `Owner` row by exact-match-or-create, same pattern as guest names).
+entity (an apartment can have one; G2/G6 each have their own section rather than sharing one, even
+though they share one Airbnb owner name and one shared-inventory group), and a `GET /owner-ledger`
+that computes - live, from existing `Reservation` data, nothing stored in a separate table - one row
+per active booking: nights, price, commission, a manually-entered `breakfast` charge (same pattern as
+the existing `paid`/`amount_paid` flag, never comes from an OTA feed), neto (`price - commission`), and
+the fixed 60/40 owner/manager split of neto. The **Owners** page (Manager or Admin) is grouped by
+apartment, not owner - matching the spreadsheet habit of one section per apartment - with every apartment
+in the portfolio getting a collapsible section (a summary line showing owner name, booking count, and
+the summed 60% owner-share total; expand for the full reservation table with an editable breakfast cell),
+even ones with zero bookings in range, so an apartment is never missing from the register. Owner-less
+apartments show "Unassigned" rather than being hidden. Owner assignment happens from the Apartments page
+(free-text name, resolved to an `Owner` row by exact-match-or-create, same pattern as guest names).
 
 ## What's here
 

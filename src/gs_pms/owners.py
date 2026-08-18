@@ -1,8 +1,10 @@
 """Owner ledger: the digitized version of the spreadsheet register - one
-row per active reservation, per owner, with the 60/40 net revenue split
-already computed. Nothing here is stored; it's all derived live from
-Reservation (price, commission, breakfast) so there's no separate ledger
-table to keep in sync - same lazy-computation approach as housekeeping.py.
+section per apartment (every apartment gets one, even with zero bookings
+in range, so the register always has a place for it), one row per active
+reservation inside, with the 60/40 net revenue split already computed.
+Nothing here is stored; it's all derived live from Reservation (price,
+commission, breakfast) so there's no separate ledger table to keep in sync
+- same lazy-computation approach as housekeeping.py.
 """
 
 from __future__ import annotations
@@ -46,7 +48,6 @@ def get_or_create_owner(session: Session, name: str) -> Owner:
 @dataclasses.dataclass
 class OwnerLedgerRow:
     reservation_id: str
-    apartment_code: str
     guest_name: str | None
     check_in: datetime.date
     check_out: datetime.date
@@ -61,7 +62,9 @@ class OwnerLedgerRow:
 
 
 @dataclasses.dataclass
-class OwnerLedgerGroup:
+class ApartmentLedgerGroup:
+    apartment_id: str
+    apartment_code: str
     owner_name: str
     rows: list[OwnerLedgerRow]
 
@@ -71,19 +74,20 @@ def build_owner_ledger(
     *,
     from_date: datetime.date | None = None,
     to_date: datetime.date | None = None,
-) -> list[OwnerLedgerGroup]:
-    """One row per active reservation, grouped by the apartment's assigned
-    owner (or "Unassigned" if none is set yet - so a booking is never
-    silently hidden just because nobody's filled that in). Filters by
-    check_in date when a range is given, matching how you'd pull "this
-    month's" register in the old spreadsheet.
+) -> list[ApartmentLedgerGroup]:
+    """One section per apartment (every apartment, in code order - an
+    apartment with nothing booked in range still gets an empty section
+    rather than vanishing from the register), one row per active
+    reservation inside. Filters by check_in date when a range is given,
+    matching how you'd pull "this month's" register in the old spreadsheet.
     """
+    apartments = session.execute(
+        select(Apartment).options(selectinload(Apartment.owner)).order_by(Apartment.code)
+    ).scalars().all()
+
     stmt = (
         select(Reservation)
-        .options(
-            selectinload(Reservation.apartment).selectinload(Apartment.owner),
-            selectinload(Reservation.guest),
-        )
+        .options(selectinload(Reservation.guest))
         .where(Reservation.status == ReservationStatus.ACTIVE)
     )
     if from_date is not None:
@@ -91,39 +95,49 @@ def build_owner_ledger(
     if to_date is not None:
         stmt = stmt.where(Reservation.check_in <= to_date)
 
-    reservations = session.execute(stmt).scalars().all()
+    reservations_by_apartment: dict[str, list[Reservation]] = {}
+    for reservation in session.execute(stmt).scalars().all():
+        reservations_by_apartment.setdefault(reservation.apartment_id, []).append(reservation)
 
-    groups: dict[str, list[OwnerLedgerRow]] = {}
-    for reservation in reservations:
-        owner_name = (
-            reservation.apartment.owner.name if reservation.apartment.owner else UNASSIGNED_OWNER_NAME
+    groups = []
+    for apartment in apartments:
+        reservations = sorted(
+            reservations_by_apartment.get(apartment.id, []), key=lambda r: r.check_in
         )
 
-        neto = owner_share = manager_share = None
-        if reservation.price is not None:
-            commission = reservation.commission or decimal.Decimal("0")
-            neto = reservation.price - commission
-            owner_share = (neto * OWNER_SHARE).quantize(_CENTS)
-            manager_share = (neto * MANAGER_SHARE).quantize(_CENTS)
+        rows = []
+        for reservation in reservations:
+            neto = owner_share = manager_share = None
+            if reservation.price is not None:
+                commission = reservation.commission or decimal.Decimal("0")
+                neto = reservation.price - commission
+                owner_share = (neto * OWNER_SHARE).quantize(_CENTS)
+                manager_share = (neto * MANAGER_SHARE).quantize(_CENTS)
 
-        row = OwnerLedgerRow(
-            reservation_id=reservation.id,
-            apartment_code=reservation.apartment.code,
-            guest_name=reservation.guest.full_name if reservation.guest else None,
-            check_in=reservation.check_in,
-            check_out=reservation.check_out,
-            nights=(reservation.check_out - reservation.check_in).days,
-            price=reservation.price,
-            commission=reservation.commission,
-            breakfast=reservation.breakfast,
-            neto=neto,
-            owner_share=owner_share,
-            manager_share=manager_share,
-            currency=reservation.currency,
+            rows.append(
+                OwnerLedgerRow(
+                    reservation_id=reservation.id,
+                    guest_name=reservation.guest.full_name if reservation.guest else None,
+                    check_in=reservation.check_in,
+                    check_out=reservation.check_out,
+                    nights=(reservation.check_out - reservation.check_in).days,
+                    price=reservation.price,
+                    commission=reservation.commission,
+                    breakfast=reservation.breakfast,
+                    neto=neto,
+                    owner_share=owner_share,
+                    manager_share=manager_share,
+                    currency=reservation.currency,
+                )
+            )
+
+        groups.append(
+            ApartmentLedgerGroup(
+                apartment_id=apartment.id,
+                apartment_code=apartment.code,
+                owner_name=apartment.owner.name if apartment.owner else UNASSIGNED_OWNER_NAME,
+                rows=rows,
+            )
         )
-        groups.setdefault(owner_name, []).append(row)
 
-    return [
-        OwnerLedgerGroup(owner_name=name, rows=sorted(rows, key=lambda r: r.check_in))
-        for name, rows in sorted(groups.items())
-    ]
+    return groups

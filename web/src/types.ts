@@ -22,10 +22,16 @@ export type Organization = {
   ownership_model: OwnershipModel;
 };
 
+export type Owner = {
+  id: string;
+  name: string;
+};
+
 export type Apartment = {
   id: string;
   code: string;
   organization: Organization;
+  owner: Owner | null;
   description: string | null;
   nightly_price: string | null;
   currency: string | null;
@@ -35,6 +41,7 @@ export type ApartmentUpdateInput = {
   description?: string | null;
   nightly_price?: number | null;
   currency?: string | null;
+  owner_name?: string | null;
 };
 
 export type Reservation = {
@@ -55,6 +62,7 @@ export type Reservation = {
   currency: string | null;
   paid: boolean;
   amount_paid: string | null;
+  breakfast: string | null;
   created_at: string;
   updated_at: string;
   cancelled_at: string | null;
@@ -305,4 +313,25 @@ export type OversightSummary = {
   active_reservation_count: number;
   total_apartments: number;
   total_guests: number;
+};
+
+export type OwnerLedgerRow = {
+  reservation_id: string;
+  apartment_code: string;
+  guest_name: string | null;
+  check_in: string;
+  check_out: string;
+  nights: number;
+  price: string | null;
+  commission: string | null;
+  breakfast: string | null;
+  neto: string | null;
+  owner_share: string | null;
+  manager_share: string | null;
+  currency: string | null;
+};
+
+export type OwnerLedgerGroup = {
+  owner_name: string;
+  rows: OwnerLedgerRow[];
 };

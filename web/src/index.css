@@ -2067,3 +2067,9 @@ a:has(> .stat-card) {
 .booking-done-card h2 {
   margin: 0 0 8px;
 }
+
+.owner-ledger-totals td {
+  font-weight: 700;
+  border-top: 2px solid var(--gridline);
+  color: var(--ink-primary);
+}

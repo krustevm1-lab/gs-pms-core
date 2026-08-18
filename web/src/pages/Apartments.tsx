@@ -5,7 +5,7 @@ import { SkeletonBlock } from "../Skeleton";
 import { useToast } from "../toast";
 import type { Apartment } from "../types";
 
-type Draft = { description: string; nightly_price: string; currency: string };
+type Draft = { description: string; nightly_price: string; currency: string; owner_name: string };
 
 export default function Apartments() {
   const showToast = useToast();
@@ -35,6 +35,7 @@ export default function Apartments() {
         description: apartment.description ?? "",
         nightly_price: apartment.nightly_price ?? "",
         currency: apartment.currency ?? "EUR",
+        owner_name: apartment.owner?.name ?? "",
       },
     }));
   }
@@ -52,6 +53,7 @@ export default function Apartments() {
         description: draft.description || null,
         nightly_price: draft.nightly_price ? Number(draft.nightly_price) : null,
         currency: draft.currency || null,
+        owner_name: draft.owner_name || null,
       });
       refresh();
       showToast(`Saved ${apartment.code}'s listing details.`);
@@ -123,6 +125,7 @@ export default function Apartments() {
                     <ChevronRight size={16} />
                   </span>
                   <strong>{apartment.code}</strong>
+                  {apartment.owner && <span className="subtitle">{apartment.owner.name}</span>}
                   {apartment.nightly_price && (
                     <span className="subtitle">
                       {apartment.nightly_price} {apartment.currency}/night
@@ -132,6 +135,15 @@ export default function Apartments() {
 
                 {isExpanded && draft && (
                   <div className="form-grid">
+                    <label>
+                      Owner
+                      <input
+                        type="text"
+                        value={draft.owner_name}
+                        onChange={(e) => updateDraft(apartment.id, { owner_name: e.target.value })}
+                        placeholder="Not set"
+                      />
+                    </label>
                     <label>
                       Description (shown on the public booking page)
                       <textarea

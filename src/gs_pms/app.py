@@ -23,6 +23,7 @@ from gs_pms.api.routers import (  # noqa: E402
     housekeeping,
     kamm_review,
     oversight,
+    owner_ledger,
     reservations,
     shared_groups,
     shared_queue,
@@ -95,6 +96,7 @@ app.include_router(oversight.router, dependencies=_admin_only)
 app.include_router(sync_runs.router, dependencies=_admin_only)
 app.include_router(users.router, dependencies=_admin_only)
 app.include_router(booking_requests.router, dependencies=_protected)
+app.include_router(owner_ledger.router, dependencies=_protected)
 
 
 @app.get("/health")

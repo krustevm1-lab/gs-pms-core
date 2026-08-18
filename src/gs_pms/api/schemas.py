@@ -26,12 +26,20 @@ class OrganizationOut(BaseModel):
     ownership_model: OwnershipModel
 
 
+class OwnerOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    name: str
+
+
 class ApartmentOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: str
     code: str
     organization: OrganizationOut
+    owner: OwnerOut | None
     description: str | None
     nightly_price: decimal.Decimal | None
     currency: str | None
@@ -41,6 +49,11 @@ class ApartmentUpdateIn(BaseModel):
     description: str | None = None
     nightly_price: decimal.Decimal | None = None
     currency: str | None = None
+    # Free text, matching guest_name's pattern - resolved to an Owner row by
+    # exact-match-or-create (see owners.get_or_create_owner), not a
+    # dropdown of existing owner ids, since typing a name is how this
+    # already works for guests and there's no reason owners should differ.
+    owner_name: str | None = None
 
 
 class GuestOut(BaseModel):
@@ -89,6 +102,7 @@ class ReservationOut(BaseModel):
     currency: str | None
     paid: bool
     amount_paid: decimal.Decimal | None
+    breakfast: decimal.Decimal | None
     created_at: datetime.datetime
     updated_at: datetime.datetime
     cancelled_at: datetime.datetime | None
@@ -112,6 +126,7 @@ class ReservationUpdateIn(BaseModel):
     guest_name: str | None = None
     paid: bool | None = None
     amount_paid: decimal.Decimal | None = None
+    breakfast: decimal.Decimal | None = None
 
 
 class ReservationConflictOut(BaseModel):
@@ -336,3 +351,24 @@ class BookingRequestOut(BaseModel):
 
 class BookingRequestRejectIn(BaseModel):
     reason: str | None = None
+
+
+class OwnerLedgerRowOut(BaseModel):
+    reservation_id: str
+    apartment_code: str
+    guest_name: str | None
+    check_in: datetime.date
+    check_out: datetime.date
+    nights: int
+    price: decimal.Decimal | None
+    commission: decimal.Decimal | None
+    breakfast: decimal.Decimal | None
+    neto: decimal.Decimal | None
+    owner_share: decimal.Decimal | None
+    manager_share: decimal.Decimal | None
+    currency: str | None
+
+
+class OwnerLedgerGroupOut(BaseModel):
+    owner_name: str
+    rows: list[OwnerLedgerRowOut]

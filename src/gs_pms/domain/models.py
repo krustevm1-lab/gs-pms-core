@@ -67,6 +67,22 @@ class Organization(Base):
     apartments: Mapped[list["Apartment"]] = relationship(back_populates="organization")
 
 
+class Owner(Base):
+    """An external owner an AMM/KAMM apartment's net revenue is split with
+    (60% owner / 40% manager - see owners.py). Nullable on Apartment rather
+    than required: not every apartment necessarily has one assigned yet, and
+    the owner ledger should still work (grouped as "Unassigned") in the
+    meantime rather than hiding those apartments' bookings. G2/G6 share one
+    Owner row, same as they already share one SharedInventoryGroup."""
+
+    __tablename__ = "owners"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=_uuid)
+    name: Mapped[str] = mapped_column(String, unique=True)
+
+    apartments: Mapped[list["Apartment"]] = relationship(back_populates="owner")
+
+
 class Apartment(Base):
     __tablename__ = "apartments"
     __table_args__ = (UniqueConstraint("code", name="uq_apartment_code"),)
@@ -74,6 +90,7 @@ class Apartment(Base):
     id: Mapped[str] = mapped_column(String, primary_key=True, default=_uuid)
     code: Mapped[str] = mapped_column(String, index=True)
     organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"))
+    owner_id: Mapped[str | None] = mapped_column(ForeignKey("owners.id"), nullable=True)
 
     # Guest-facing content for the public /book page - all optional since
     # they didn't exist before that page did, and an apartment with none of
@@ -88,6 +105,7 @@ class Apartment(Base):
     currency: Mapped[str | None] = mapped_column(String, nullable=True)
 
     organization: Mapped[Organization] = relationship(back_populates="apartments")
+    owner: Mapped[Owner | None] = relationship(back_populates="apartments")
     channel_listings: Mapped[list["ChannelListing"]] = relationship(back_populates="apartment")
     reservations: Mapped[list["Reservation"]] = relationship(back_populates="apartment")
 
@@ -153,6 +171,13 @@ class Reservation(Base):
     # so a partial deposit can be recorded without implying "fully paid."
     paid: Mapped[bool] = mapped_column(default=False)
     amount_paid: Mapped[decimal.Decimal | None] = mapped_column(Numeric(10, 2), nullable=True)
+
+    # Manually entered, like paid/amount_paid - never comes from an OTA feed
+    # or email, only ever known once someone actually charges it. Used by
+    # the owner ledger (owners.py): neto = price - commission, independent
+    # of breakfast, but breakfast is tracked on its own column per the
+    # existing register format (a distinct line, not folded into price).
+    breakfast: Mapped[decimal.Decimal | None] = mapped_column(Numeric(10, 2), nullable=True)
 
     shared_inventory_group_id: Mapped[str | None] = mapped_column(
         ForeignKey("shared_inventory_groups.id"), nullable=True

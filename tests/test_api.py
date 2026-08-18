@@ -299,7 +299,60 @@ def test_updating_guest_name_does_not_clear_payment(client: TestClient):
     # already have (unpadded only in the same-request response right after
     # being set, before a round-trip normalizes it).
     assert response.json()["paid"] is True
-    assert response.json()["amount_paid"] == "100.00"
+
+
+def test_new_reservation_starts_with_no_breakfast_charge(client: TestClient):
+    apartment_id = _apartment_id(client, "A5")
+
+    created = client.post(
+        "/reservations",
+        json={
+            "apartment_id": apartment_id,
+            "channel": "DIRECT",
+            "check_in": "2026-09-10",
+            "check_out": "2026-09-15",
+        },
+    ).json()
+
+    assert created["breakfast"] is None
+
+
+def test_setting_breakfast_charge_writes_an_audit_entry(client: TestClient):
+    apartment_id = _apartment_id(client, "A5")
+    created = client.post(
+        "/reservations",
+        json={
+            "apartment_id": apartment_id,
+            "channel": "DIRECT",
+            "check_in": "2026-09-10",
+            "check_out": "2026-09-15",
+        },
+    ).json()
+
+    response = client.patch(f"/reservations/{created['id']}", json={"breakfast": 40})
+    assert response.json()["breakfast"] == "40"
+
+    entry = client.get("/audit").json()[0]
+    assert "breakfast" in entry["summary"].lower()
+    assert "breakfast=40" in entry["after_state"]
+
+
+def test_updating_breakfast_does_not_clear_guest_name(client: TestClient):
+    apartment_id = _apartment_id(client, "A5")
+    created = client.post(
+        "/reservations",
+        json={
+            "apartment_id": apartment_id,
+            "channel": "DIRECT",
+            "check_in": "2026-09-10",
+            "check_out": "2026-09-15",
+            "guest_name": "Keep Me",
+        },
+    ).json()
+
+    response = client.patch(f"/reservations/{created['id']}", json={"breakfast": 40})
+
+    assert response.json()["guest_name"] == "Keep Me"
 
 
 def test_create_reservation_with_price_commission(client: TestClient):

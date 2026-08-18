@@ -5,13 +5,18 @@ from sqlalchemy.orm import Session, selectinload
 from gs_pms.api.deps import get_session
 from gs_pms.api.schemas import ApartmentOut, ApartmentUpdateIn
 from gs_pms.domain.models import Apartment
+from gs_pms.owners import get_or_create_owner
 
 router = APIRouter(prefix="/apartments", tags=["apartments"])
 
 
 @router.get("", response_model=list[ApartmentOut])
 def list_apartments(session: Session = Depends(get_session)) -> list[Apartment]:
-    stmt = select(Apartment).options(selectinload(Apartment.organization)).order_by(Apartment.code)
+    stmt = (
+        select(Apartment)
+        .options(selectinload(Apartment.organization), selectinload(Apartment.owner))
+        .order_by(Apartment.code)
+    )
 
     return list(session.execute(stmt).scalars().all())
 
@@ -32,6 +37,9 @@ def update_apartment(
         apartment.nightly_price = payload.nightly_price
     if "currency" in fields_set:
         apartment.currency = payload.currency
+    if "owner_name" in fields_set:
+        owner_name = (payload.owner_name or "").strip()
+        apartment.owner_id = get_or_create_owner(session, owner_name).id if owner_name else None
 
     session.commit()
 

@@ -16,6 +16,7 @@ import {
   Sun,
   UserCog,
   Users as UsersIcon,
+  Wallet,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Navigate, NavLink, Route, Routes } from "react-router-dom";
@@ -35,6 +36,7 @@ import Housekeeping from "./pages/Housekeeping";
 import KammReview from "./pages/KammReview";
 import Login from "./pages/Login";
 import Oversight from "./pages/Oversight";
+import Owners from "./pages/Owners";
 import Reservations from "./pages/Reservations";
 import SharedQueue from "./pages/SharedQueue";
 import SyncRuns from "./pages/SyncRuns";
@@ -140,6 +142,10 @@ function AuthenticatedApp() {
             <Sparkles size={16} />
             Housekeeping
           </NavLink>
+          <NavLink to="/owners" className={navLinkClass}>
+            <Wallet size={16} />
+            Owners
+          </NavLink>
           <NavLink to="/kamm-review" className={navLinkClass}>
             <Inbox size={16} />
             KAMM Review
@@ -214,6 +220,7 @@ function AuthenticatedApp() {
           <Route path="/guests" element={<Guests />} />
           <Route path="/apartments" element={<Apartments />} />
           <Route path="/housekeeping" element={<Housekeeping />} />
+          <Route path="/owners" element={<Owners />} />
           <Route path="/kamm-review" element={<KammReview />} />
           <Route path="/shared-queue" element={<SharedQueue />} />
           <Route path="/booking-requests" element={<BookingRequests />} />

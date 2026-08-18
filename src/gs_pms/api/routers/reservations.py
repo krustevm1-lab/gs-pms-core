@@ -38,6 +38,7 @@ def reservation_to_out(reservation: Reservation) -> ReservationOut:
         currency=reservation.currency,
         paid=reservation.paid,
         amount_paid=reservation.amount_paid,
+        breakfast=reservation.breakfast,
         created_at=reservation.created_at,
         updated_at=reservation.updated_at,
         cancelled_at=reservation.cancelled_at,
@@ -183,6 +184,25 @@ def update_reservation_endpoint(
                     f"paid={reservation.paid}, "
                     f"amount={reservation.amount_paid if reservation.amount_paid is not None else '—'}"
                 ),
+                actor=current_user.display_name,
+            )
+
+    if "breakfast" in fields_set:
+        before_breakfast = reservation.breakfast
+        reservation.breakfast = payload.breakfast
+
+        if before_breakfast != reservation.breakfast:
+            record_audit_event(
+                session,
+                action=AuditAction.RESERVATION_UPDATED,
+                entity_type="Reservation",
+                entity_id=reservation.id,
+                summary=(
+                    f"Updated breakfast charge on {reservation.channel.value} reservation for "
+                    f"{reservation.apartment.code} ({reservation.check_in} -> {reservation.check_out})."
+                ),
+                before_state=f"breakfast={before_breakfast if before_breakfast is not None else '—'}",
+                after_state=f"breakfast={reservation.breakfast if reservation.breakfast is not None else '—'}",
                 actor=current_user.display_name,
             )
 

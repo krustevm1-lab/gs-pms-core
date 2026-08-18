@@ -14,6 +14,7 @@ import type {
   GuestUpdateInput,
   HousekeepingItem,
   OversightSummary,
+  OwnerLedgerGroup,
   Reservation,
   ReservationCreateInput,
   SessionResult,
@@ -110,6 +111,13 @@ export function updateReservationPayment(
   return request(`/reservations/${id}`, {
     method: "PATCH",
     body: JSON.stringify({ paid, amount_paid: amountPaid }),
+  });
+}
+
+export function updateReservationBreakfast(id: string, breakfast: number | null): Promise<Reservation> {
+  return request(`/reservations/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify({ breakfast }),
   });
 }
 
@@ -257,6 +265,15 @@ export function approveBookingRequest(id: string): Promise<Reservation> {
 
 export function rejectBookingRequest(id: string, reason: string | null): Promise<BookingRequest> {
   return request(`/booking-requests/${id}/reject`, { method: "POST", body: JSON.stringify({ reason }) });
+}
+
+export function getOwnerLedger(options?: { fromDate?: string; toDate?: string }): Promise<OwnerLedgerGroup[]> {
+  const params = new URLSearchParams();
+  if (options?.fromDate) params.set("from_date", options.fromDate);
+  if (options?.toDate) params.set("to_date", options.toDate);
+
+  const query = params.toString();
+  return request(`/owner-ledger${query ? `?${query}` : ""}`);
 }
 
 export { ApiError };

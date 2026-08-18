@@ -24,6 +24,7 @@ from sqlalchemy.orm import (
 
 from gs_pms.domain.enums import (
     AuditAction,
+    BookingRequestStatus,
     Channel,
     CleaningStatus,
     ImportItemStatus,
@@ -73,6 +74,18 @@ class Apartment(Base):
     id: Mapped[str] = mapped_column(String, primary_key=True, default=_uuid)
     code: Mapped[str] = mapped_column(String, index=True)
     organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"))
+
+    # Guest-facing content for the public /book page - all optional since
+    # they didn't exist before that page did, and an apartment with none of
+    # this filled in should just show up plainer, not be excluded from
+    # search results. Photos are deliberately NOT a column here - they're
+    # bundled as static frontend assets keyed by apartment code (see
+    # web/src/apartmentPhotos.ts), the same pattern already used for
+    # avatars/logo/mascot, since Render's ephemeral disk already broke two
+    # other features this session that tried to persist a file on it.
+    description: Mapped[str | None] = mapped_column(String, nullable=True)
+    nightly_price: Mapped[decimal.Decimal | None] = mapped_column(Numeric(10, 2), nullable=True)
+    currency: Mapped[str | None] = mapped_column(String, nullable=True)
 
     organization: Mapped[Organization] = relationship(back_populates="apartments")
     channel_listings: Mapped[list["ChannelListing"]] = relationship(back_populates="apartment")
@@ -257,6 +270,42 @@ class UnmatchedImportItem(Base):
     )
 
     created_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+
+class DirectBookingRequest(Base):
+    """A guest's self-service request from the public /book page.
+
+    Always PENDING until a human approves it - the public page collects no
+    payment, so nothing here should land on the real calendar unattended
+    (same "safe incomplete state over a wrong automated guess" rule the
+    rest of this system already follows). Mirrors the resolve-into-a-
+    Reservation shape already used twice (UnmatchedImportItem,
+    SharedQueueItem) rather than inventing a new pattern.
+    """
+
+    __tablename__ = "direct_booking_requests"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=_uuid)
+    apartment_id: Mapped[str] = mapped_column(ForeignKey("apartments.id"))
+
+    check_in: Mapped[datetime.date] = mapped_column()
+    check_out: Mapped[datetime.date] = mapped_column()
+
+    guest_name: Mapped[str] = mapped_column(String)
+    guest_phone: Mapped[str | None] = mapped_column(String, nullable=True)
+    guest_email: Mapped[str | None] = mapped_column(String, nullable=True)
+    notes: Mapped[str | None] = mapped_column(String, nullable=True)
+
+    status: Mapped[BookingRequestStatus] = mapped_column(
+        Enum(BookingRequestStatus), default=BookingRequestStatus.PENDING
+    )
+    resolved_reservation_id: Mapped[str | None] = mapped_column(
+        ForeignKey("reservations.id"), nullable=True
+    )
+
+    created_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+    apartment: Mapped[Apartment] = relationship()
 
 
 class AuditLogEntry(Base):

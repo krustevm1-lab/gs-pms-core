@@ -1,6 +1,7 @@
 import {
   Building2,
   CalendarDays,
+  CalendarPlus,
   ClipboardList,
   Crown,
   History,
@@ -24,6 +25,8 @@ import { getSession, logout } from "./api";
 import { Avatar } from "./Avatar";
 import Apartments from "./pages/Apartments";
 import AuditLog from "./pages/AuditLog";
+import Booking from "./pages/Booking";
+import BookingRequests from "./pages/BookingRequests";
 import Calendar from "./pages/Calendar";
 import CalendarFeeds from "./pages/CalendarFeeds";
 import Dashboard from "./pages/Dashboard";
@@ -40,6 +43,17 @@ import { useTheme } from "./theme";
 import type { User } from "./types";
 
 export default function App() {
+  return (
+    <Routes>
+      {/* Public, no login - a guest reaches this directly, never through
+          the authenticated shell below. */}
+      <Route path="/book" element={<Booking />} />
+      <Route path="/*" element={<AuthenticatedApp />} />
+    </Routes>
+  );
+}
+
+function AuthenticatedApp() {
   const [user, setUser] = useState<User | null | undefined>(undefined);
   const { theme, toggle: toggleTheme } = useTheme();
 
@@ -134,6 +148,10 @@ export default function App() {
             <Layers size={16} />
             Shared Queue
           </NavLink>
+          <NavLink to="/booking-requests" className={navLinkClass}>
+            <CalendarPlus size={16} />
+            Booking Requests
+          </NavLink>
           {isAdmin && (
             <NavLink to="/feeds" className={navLinkClass}>
               <Rss size={16} />
@@ -198,6 +216,7 @@ export default function App() {
           <Route path="/housekeeping" element={<Housekeeping />} />
           <Route path="/kamm-review" element={<KammReview />} />
           <Route path="/shared-queue" element={<SharedQueue />} />
+          <Route path="/booking-requests" element={<BookingRequests />} />
           <Route
             path="/feeds"
             element={

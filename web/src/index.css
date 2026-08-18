@@ -1797,3 +1797,71 @@ a:has(> .stat-card) {
     padding: 20px 20px 40px;
   }
 }
+
+/* Public /book page - rendered outside .shell (no sidebar), so it relies
+   on body's own background/color tokens rather than the sidebar layout. */
+
+.public-page {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 40px 24px 64px;
+}
+
+.public-page-header {
+  text-align: center;
+  margin-bottom: 32px;
+}
+
+.apartment-photo {
+  width: 100%;
+  height: 170px;
+  object-fit: cover;
+  border-radius: var(--radius-md);
+  display: block;
+}
+
+.apartment-photo-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--page);
+  color: var(--ink-muted);
+}
+
+.apartment-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 18px;
+  margin-top: 20px;
+}
+
+.apartment-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  box-shadow: var(--shadow-resting);
+  display: flex;
+  flex-direction: column;
+}
+
+.apartment-card-body {
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+}
+
+.apartment-card-price {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 18px;
+}
+
+.apartment-card-description {
+  color: var(--ink-secondary);
+  font-size: 13px;
+  white-space: pre-line;
+  flex: 1;
+}

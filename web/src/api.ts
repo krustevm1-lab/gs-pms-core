@@ -1,6 +1,9 @@
 import type {
   Apartment,
+  ApartmentUpdateInput,
   AuditLogEntry,
+  BookingRequest,
+  BookingRequestSubmitInput,
   ChannelListing,
   ChannelListingCreateInput,
   ChannelListingUpdateInput,
@@ -64,6 +67,10 @@ export function getSession(): Promise<SessionResult> {
 
 export function getApartments(): Promise<Apartment[]> {
   return request("/apartments");
+}
+
+export function updateApartment(id: string, input: ApartmentUpdateInput): Promise<Apartment> {
+  return request(`/apartments/${id}`, { method: "PATCH", body: JSON.stringify(input) });
 }
 
 export function getReservations(options?: {
@@ -230,6 +237,26 @@ export function updateSharedGroup(
 
 export function syncSharedGroup(id: string): Promise<FeedSyncResult> {
   return request(`/shared-groups/${id}/sync`, { method: "POST" });
+}
+
+export function getAvailability(checkIn: string, checkOut: string): Promise<Apartment[]> {
+  return request(`/book/availability?check_in=${checkIn}&check_out=${checkOut}`);
+}
+
+export function submitBookingRequest(input: BookingRequestSubmitInput): Promise<BookingRequest> {
+  return request("/book/requests", { method: "POST", body: JSON.stringify(input) });
+}
+
+export function getBookingRequests(): Promise<BookingRequest[]> {
+  return request("/booking-requests");
+}
+
+export function approveBookingRequest(id: string): Promise<Reservation> {
+  return request(`/booking-requests/${id}/approve`, { method: "POST" });
+}
+
+export function rejectBookingRequest(id: string, reason: string | null): Promise<BookingRequest> {
+  return request(`/booking-requests/${id}/reject`, { method: "POST", body: JSON.stringify({ reason }) });
 }
 
 export { ApiError };

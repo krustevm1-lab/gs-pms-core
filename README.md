@@ -102,6 +102,23 @@ carry a session cookie - gated instead by an HMAC token (same signing technique 
 uses for session cookies) derived from the listing's id and `SESSION_SECRET`, so there's no new
 column or secret to store/backfill/rotate separately. Copy the link from the Calendar Feeds page.
 
+**Public direct-booking page** (2026-08-18): a guest-facing `/book` route - no login, no account -
+where a visitor picks dates, sees which apartments are actually free (reuses the same conflict-check
+`create_reservation` already uses), and submits a request with their contact details. Deliberately
+**never books instantly**: the page collects no payment, so a submission creates a `DirectBookingRequest`
+row that always starts `PENDING` - the same "prefer a safe incomplete state over a wrong automated
+guess" rule the rest of this system already follows, and it means a stranger can never write directly
+onto the real calendar. An operator approves or declines it from the new **Booking Requests** page
+(Manager or Admin - the same operational-page split as KAMM Review); approving runs the exact same
+`create_reservation` path a manual DIRECT booking already uses, so it inherits every existing
+conflict/audit guarantee, and re-checks availability at approval time in case someone else's booking
+landed on those dates in the meantime. `Apartment` gained optional `description`/`nightly_price`/
+`currency` fields (editable from the Apartments page) to show real content on the listing cards.
+Photos are deliberately **not** an upload feature - same lesson as `gmail_token.json` this session:
+Render's disk is ephemeral, so an uploaded file wouldn't survive a redeploy. Instead they're bundled
+static assets keyed by apartment code (`web/src/apartmentPhotos.ts`, same pattern as the avatar
+images) - empty for now, showing a placeholder, until real photos are provided.
+
 ## What's here
 
 - `src/gs_pms/domain/` — SQLAlchemy models: `Organization`, `Apartment`, `ChannelListing`, `Guest`,

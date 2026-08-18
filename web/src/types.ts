@@ -26,6 +26,15 @@ export type Apartment = {
   id: string;
   code: string;
   organization: Organization;
+  description: string | null;
+  nightly_price: string | null;
+  currency: string | null;
+};
+
+export type ApartmentUpdateInput = {
+  description?: string | null;
+  nightly_price?: number | null;
+  currency?: string | null;
 };
 
 export type Reservation = {
@@ -257,6 +266,33 @@ export type UserAccount = {
   display_name: string;
   role: UserRole;
   active: boolean;
+};
+
+export type BookingRequestStatus = "PENDING" | "APPROVED" | "REJECTED";
+
+export type BookingRequest = {
+  id: string;
+  apartment_id: string;
+  apartment_code: string;
+  check_in: string;
+  check_out: string;
+  guest_name: string;
+  guest_phone: string | null;
+  guest_email: string | null;
+  notes: string | null;
+  status: BookingRequestStatus;
+  resolved_reservation_id: string | null;
+  created_at: string;
+};
+
+export type BookingRequestSubmitInput = {
+  apartment_id: string;
+  check_in: string;
+  check_out: string;
+  guest_name: string;
+  guest_phone?: string | null;
+  guest_email?: string | null;
+  notes?: string | null;
 };
 
 export type OversightSummary = {

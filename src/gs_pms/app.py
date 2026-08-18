@@ -13,6 +13,8 @@ from gs_pms.api.routers import (  # noqa: E402
     apartments,
     audit,
     auth,
+    booking,
+    booking_requests,
     calendar_export,
     channel_listings,
     dashboard,
@@ -66,6 +68,10 @@ app.include_router(auth.router)
 # per-listing HMAC token in the URL itself is what gates access instead
 # (see calendar_export.py's module docstring).
 app.include_router(calendar_export.router)
+# Public by design - the guest-facing /book flow. No account, no session;
+# every submission lands PENDING for an operator to approve separately
+# (booking_requests.router below), never straight onto the real calendar.
+app.include_router(booking.router)
 
 _protected = [Depends(require_active_session)]
 # Admin-only: the technical/system-config surface (feed URLs, sync history,
@@ -88,6 +94,7 @@ app.include_router(gmail_sync.router, dependencies=_protected)
 app.include_router(oversight.router, dependencies=_admin_only)
 app.include_router(sync_runs.router, dependencies=_admin_only)
 app.include_router(users.router, dependencies=_admin_only)
+app.include_router(booking_requests.router, dependencies=_protected)
 
 
 @app.get("/health")

@@ -42,6 +42,8 @@ class AuditAction(str, enum.Enum):
     KAMM_ITEM_RESOLVED = "KAMM_ITEM_RESOLVED"
     SHARED_ASSIGNMENT_RESOLVED = "SHARED_ASSIGNMENT_RESOLVED"
     USER_ACCESS_TOGGLED = "USER_ACCESS_TOGGLED"
+    BOOKING_REQUEST_APPROVED = "BOOKING_REQUEST_APPROVED"
+    BOOKING_REQUEST_REJECTED = "BOOKING_REQUEST_REJECTED"
 
 
 class UserRole(str, enum.Enum):
@@ -64,3 +66,9 @@ class SyncRunStatus(str, enum.Enum):
 class CleaningStatus(str, enum.Enum):
     PENDING = "PENDING"
     DONE = "DONE"
+
+
+class BookingRequestStatus(str, enum.Enum):
+    PENDING = "PENDING"
+    APPROVED = "APPROVED"
+    REJECTED = "REJECTED"

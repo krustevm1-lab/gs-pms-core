@@ -5,6 +5,7 @@ from pydantic import BaseModel, ConfigDict
 
 from gs_pms.domain.enums import (
     AuditAction,
+    BookingRequestStatus,
     Channel,
     CleaningStatus,
     ImportItemStatus,
@@ -31,6 +32,15 @@ class ApartmentOut(BaseModel):
     id: str
     code: str
     organization: OrganizationOut
+    description: str | None
+    nightly_price: decimal.Decimal | None
+    currency: str | None
+
+
+class ApartmentUpdateIn(BaseModel):
+    description: str | None = None
+    nightly_price: decimal.Decimal | None = None
+    currency: str | None = None
 
 
 class GuestOut(BaseModel):
@@ -297,3 +307,32 @@ class OversightSummaryOut(BaseModel):
     active_reservation_count: int
     total_apartments: int
     total_guests: int
+
+
+class BookingRequestSubmitIn(BaseModel):
+    apartment_id: str
+    check_in: datetime.date
+    check_out: datetime.date
+    guest_name: str
+    guest_phone: str | None = None
+    guest_email: str | None = None
+    notes: str | None = None
+
+
+class BookingRequestOut(BaseModel):
+    id: str
+    apartment_id: str
+    apartment_code: str
+    check_in: datetime.date
+    check_out: datetime.date
+    guest_name: str
+    guest_phone: str | None
+    guest_email: str | None
+    notes: str | None
+    status: BookingRequestStatus
+    resolved_reservation_id: str | None
+    created_at: datetime.datetime
+
+
+class BookingRequestRejectIn(BaseModel):
+    reason: str | None = None

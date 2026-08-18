@@ -133,16 +133,27 @@ even ones with zero bookings in range, so an apartment is never missing from the
 apartments show "Unassigned" rather than being hidden. Owner assignment happens from the Apartments page
 (free-text name, resolved to an `Owner` row by exact-match-or-create, same pattern as guest names).
 
-**Reservations page redesigned as the full spreadsheet-style register** (2026-08-18): the `/reservations`
+**Reservations page redesigned as the full spreadsheet-style register** (2026-08-19): the `/reservations`
 table now mirrors the old register's column order - firma (organization), guest, platform (channel badge,
 or the `negotiated_by` name for DIRECT bookings), a static "Accommodation (100%)" service label (there's
-only ever one service type right now), apartment, check-in/out, nights, a computed price-per-night
-(whole price / nights), the whole price, commission, an editable breakfast cell, the apartment's owner,
-the fixed 60% owner rate, and the computed owner-sum/firma-sum (same `price - commission - breakfast`
-split as the Owners ledger, computed client-side per row from data the page already has - not a new
-endpoint). Guest name, payment, and breakfast stay inline-editable in place, matching the existing
-cell-edit pattern. This also surfaced the breakfast-inclusive split formula change above: previously
-the owner ledger's neto ignored breakfast entirely, which was a real gap now fixed everywhere.
+only ever one service type right now), apartment, nights, a computed price-per-night (whole price /
+nights), the whole price, commission, an editable breakfast cell, the apartment's owner, the fixed 60%
+owner rate, and the computed owner-sum/firma-sum (same `price - commission - breakfast` split as the
+Owners ledger, computed client-side per row from data the page already has - not a new endpoint).
+Check-in/check-out columns were dropped from the register (nights already conveys length of stay; exact
+dates live on the Calendar page). Guest name, payment, and breakfast stay inline-editable in place,
+matching the existing cell-edit pattern. This also surfaced the breakfast-inclusive split formula change
+above: previously the owner ledger's neto ignored breakfast entirely, which was a real gap now fixed
+everywhere.
+
+**Booking/Airbnb reservations now start paid automatically** (2026-08-19): those platforms collect
+payment themselves, so a confirmed reservation on either channel means the money already moved - only
+DIRECT (cash/bank transfer arranged by staff) still needs the manual paid/amount_paid flow, since there's
+no platform in the middle guaranteeing it. `create_reservation()` in `availability.py` now sets
+`paid = channel != DIRECT` at creation time; the `paid` flag stays manually editable afterward for the
+rare exception. Existing production data was backfilled once (28 already-active Booking/Airbnb
+reservations that predated this change, updated via the live API so each got a normal audit log entry)
+to match the new default - not a migration, a one-time correction.
 
 ## What's here
 

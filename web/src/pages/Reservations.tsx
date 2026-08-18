@@ -359,8 +359,6 @@ export default function Reservations() {
                   <th>Platform</th>
                   <th>Service</th>
                   <th>Apartment</th>
-                  <th>Check-in</th>
-                  <th>Check-out</th>
                   <th>Nights</th>
                   <th>Price/night</th>
                   <th>Whole price</th>
@@ -428,8 +426,6 @@ export default function Reservations() {
                       </td>
                       <td>Accommodation (100%)</td>
                       <td>{r.apartment_code}</td>
-                      <td className="date-col">{r.check_in}</td>
-                      <td className="date-col">{r.check_out}</td>
                       <td>{nights}</td>
                       <td>{pricePerNight !== null ? `${pricePerNight.toFixed(2)} ${r.currency ?? ""}`.trim() : "—"}</td>
                       <td>{r.price ? `${r.price} ${r.currency ?? ""}`.trim() : "—"}</td>

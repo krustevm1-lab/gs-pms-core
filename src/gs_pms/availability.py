@@ -105,6 +105,11 @@ def create_reservation(
         commission=commission,
         currency=currency,
         status=ReservationStatus.ACTIVE,
+        # Booking.com/Airbnb collect payment through the platform, so a
+        # confirmed reservation on either channel is already paid for -
+        # only DIRECT (cash/bank transfer arranged by staff) needs the
+        # manual paid/amount_paid flow once money actually changes hands.
+        paid=channel != Channel.DIRECT,
     )
 
     session.add(reservation)

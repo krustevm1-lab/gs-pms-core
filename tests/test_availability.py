@@ -72,6 +72,35 @@ def test_price_commission_default_to_none(seeded_session):
     assert reservation.currency is None
 
 
+def test_booking_and_airbnb_reservations_start_paid(seeded_session):
+    a5 = _get_apartment(seeded_session, "A5")
+
+    booking = create_reservation(
+        seeded_session, apartment_id=a5.id, channel=Channel.BOOKING,
+        check_in=datetime.date(2026, 8, 10), check_out=datetime.date(2026, 8, 15),
+    )
+    seeded_session.commit()
+
+    airbnb = create_reservation(
+        seeded_session, apartment_id=a5.id, channel=Channel.AIRBNB,
+        check_in=datetime.date(2026, 9, 10), check_out=datetime.date(2026, 9, 15),
+    )
+
+    assert booking.paid is True
+    assert airbnb.paid is True
+
+
+def test_direct_reservation_starts_unpaid(seeded_session):
+    a5 = _get_apartment(seeded_session, "A5")
+
+    reservation = create_reservation(
+        seeded_session, apartment_id=a5.id, channel=Channel.DIRECT,
+        check_in=datetime.date(2026, 8, 10), check_out=datetime.date(2026, 8, 15),
+    )
+
+    assert reservation.paid is False
+
+
 def test_overlapping_stay_is_a_conflict(seeded_session):
     a5 = _get_apartment(seeded_session, "A5")
 

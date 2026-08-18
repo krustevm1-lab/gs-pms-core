@@ -1,9 +1,10 @@
-import { CalendarDays, CheckCircle2, MessageCircleHeart, Search, ShieldCheck } from "lucide-react";
+import { CalendarDays, MessageCircleHeart, Search, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { ApiError, getAvailability, submitBookingRequest } from "../api";
 import { ApartmentPhoto } from "../ApartmentPhoto";
 import { BrandBackdrop } from "../Backdrop";
 import logo from "../assets/logo.png";
+import mascotCaptain from "../assets/mascot-captain.png";
 import { EmptyState } from "../EmptyState";
 import { SkeletonRows } from "../Skeleton";
 import type { Apartment } from "../types";
@@ -187,9 +188,12 @@ export default function Booking() {
         )}
 
         {step === "done" && (
-          <div className="card" style={{ textAlign: "center" }}>
-            <CheckCircle2 size={40} className="heading-icon" />
-            <h2>Request sent</h2>
+          <div className="booking-done-card">
+            <div className="booking-done-bubble">
+              <p>Request received! We'll be in touch soon.</p>
+            </div>
+            <img src={mascotCaptain} alt="" className="booking-done-mascot" aria-hidden="true" />
+            <h2>Thanks, {guestName.split(" ")[0]}!</h2>
             <p className="subtitle">
               We've received your request for {selected?.code} and will get back to you shortly to confirm.
             </p>

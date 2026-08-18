@@ -260,8 +260,10 @@ automated guess.
 ## Running it
 
 Backend needs a `.env` file (copy `.env.example`, fill in `MANAGER_PASSWORD`, `ADMIN_PASSWORD`, and a
-random `SESSION_SECRET`). Leave `GS_PMS_DATABASE_URL` unset for local dev (SQLite); set it to a
-Postgres connection string for anything deployed:
+random `SESSION_SECRET`). Leave `GS_PMS_DATABASE_URL` unset for local dev (SQLite), **or point it at a
+Neon dev branch** (Neon console -> Branches -> Create branch, parent "production", full data copy,
+auto-delete off) if you want to work against real-shaped data locally - never the actual production
+connection string (see `.env.example` for why: this exact mistake took the live site down once).
 ```
 python -m venv .venv
 .venv\Scripts\python.exe -m pip install -e ".[dev]"
@@ -332,3 +334,10 @@ npm run dev
   (`ALTER TYPE auditaction ADD VALUE`). Caught immediately by testing against real Neon data before
   calling it done, not just the SQLite-backed test suite (SQLite stores `Enum` columns as plain
   `VARCHAR`, so this class of bug is invisible to it).
+- **Local dev now points at a Neon branch, not production** (2026-08-18): the incident right above this
+  one - a manual migration run from local dev colliding with an in-flight Render deploy and crashing
+  the live site - happened because local `.env` pointed straight at the real production database, the
+  same one Render serves from. Fixed by creating a Neon branch (`dev`, full copy-on-write clone of
+  production, auto-delete off) and pointing local `.env` at that instead. Local runs, tests, and any
+  ad-hoc verification scripts now physically can't touch or crash production, no matter what happens -
+  not a discipline to remember, a structural guarantee. See `.env.example` for the how-to.

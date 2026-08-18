@@ -83,9 +83,7 @@ export default function Booking() {
       <div className="booking-hero">
         <BrandBackdrop />
         <div className="booking-hero-content">
-          <div className="booking-hero-logo-chip">
-            <img src={logo} alt="GS Apartments" className="booking-hero-logo" />
-          </div>
+          <img src={logo} alt="GS Apartments" className="booking-hero-logo" />
           <h1>Book directly with us</h1>
           <p>Pick your dates, choose an apartment, and we'll confirm with you personally.</p>
           <div className="booking-trust-row">

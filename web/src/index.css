@@ -1880,23 +1880,13 @@ a:has(> .stat-card) {
   margin: 0 auto;
 }
 
-.booking-hero-logo-chip {
-  width: 64px;
-  height: 64px;
-  margin: 0 auto 18px;
-  border-radius: 50%;
-  background: #fff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: var(--shadow-raised);
-}
-
 .booking-hero-logo {
-  height: 34px;
-  width: 34px;
-  object-fit: cover;
-  border-radius: 50%;
+  height: 84px;
+  width: 84px;
+  object-fit: contain;
+  border-radius: 20px;
+  margin-bottom: 18px;
+  box-shadow: var(--shadow-raised);
 }
 
 .booking-hero-content h1 {

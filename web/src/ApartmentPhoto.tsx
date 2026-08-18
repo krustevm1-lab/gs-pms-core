@@ -10,7 +10,7 @@ export function ApartmentPhoto({ code }: { code: string }) {
 
   return (
     <div className="apartment-photo apartment-photo-fallback">
-      <Building2 size={28} />
+      <Building2 size={22} />
     </div>
   );
 }

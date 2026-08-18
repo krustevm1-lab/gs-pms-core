@@ -1807,72 +1807,58 @@ a:has(> .stat-card) {
   padding: 0 24px 64px;
 }
 
-/* Shared with Login's own backdrop treatment (see Backdrop.tsx) but kept
-   as separate CSS classes rather than reusing .login-backdrop* - Login's
-   version is tuned pixel-by-pixel for that exact layout, and touching its
-   classes risks a regression there for zero benefit here. */
+/* No photo here (unlike Login) - the only image available at this crop
+   showed a busy, cluttered scene that fought with the text instead of
+   receding into texture the way it does on Login's full-height layout.
+   A pure brand-color gradient sidesteps that entirely: it can never look
+   "off" regardless of aspect ratio, and it's built from the same palette
+   (--brand-ink base, --login-motif gold glow) so it still reads as this
+   app's own brand, not a generic placeholder. */
 .booking-hero {
   position: relative;
   overflow: hidden;
-  background: var(--brand-ink);
-  padding: 64px 24px 96px;
+  background:
+    radial-gradient(circle at 80% 0%, color-mix(in srgb, var(--login-motif) 22%, transparent), transparent 55%),
+    radial-gradient(circle at 10% 100%, color-mix(in srgb, var(--brand) 30%, transparent), transparent 55%),
+    var(--brand-ink);
+  padding: 56px 24px 88px;
   text-align: center;
   margin-bottom: -56px;
-}
-
-.booking-hero-photo {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  z-index: 0;
-  filter: saturate(0.65) brightness(0.7) contrast(1.05);
-}
-
-.booking-hero-scrim {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  background:
-    radial-gradient(circle at 78% 18%, color-mix(in srgb, var(--login-motif) 28%, transparent), transparent 45%),
-    radial-gradient(circle at 15% 85%, color-mix(in srgb, var(--brand) 35%, transparent), transparent 50%),
-    linear-gradient(180deg, color-mix(in srgb, var(--brand-ink) 55%, transparent) 0%, color-mix(in srgb, var(--brand-ink) 82%, transparent) 100%);
 }
 
 .brand-backdrop {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  z-index: 2;
+  z-index: 1;
 }
 
 .brand-backdrop-icon {
   position: absolute;
   color: var(--login-motif);
-  opacity: 0.18;
+  opacity: 0.1;
 }
 
 .brand-backdrop-plane {
-  top: 12%;
-  left: 8%;
-  width: 90px;
-  height: 90px;
+  top: 14%;
+  left: 6%;
+  width: 70px;
+  height: 70px;
   transform: rotate(-18deg);
 }
 
 .brand-backdrop-sun {
-  top: 10%;
-  right: 10%;
-  width: 120px;
-  height: 120px;
+  top: 8%;
+  right: 8%;
+  width: 100px;
+  height: 100px;
 }
 
 .brand-backdrop-umbrella {
-  bottom: 22%;
-  left: 12%;
-  width: 150px;
-  height: 150px;
+  bottom: 14%;
+  left: 8%;
+  width: 110px;
+  height: 110px;
 }
 
 .brand-backdrop-horizon {
@@ -1880,23 +1866,37 @@ a:has(> .stat-card) {
   bottom: 0;
   left: 0;
   width: 100%;
-  height: 30%;
+  height: 24%;
   stroke: var(--login-motif);
   stroke-width: 2;
-  opacity: 0.18;
+  opacity: 0.14;
   fill: none;
 }
 
 .booking-hero-content {
   position: relative;
-  z-index: 3;
+  z-index: 2;
   max-width: 640px;
   margin: 0 auto;
 }
 
+.booking-hero-logo-chip {
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 18px;
+  border-radius: 50%;
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--shadow-raised);
+}
+
 .booking-hero-logo {
-  height: 48px;
-  margin-bottom: 18px;
+  height: 34px;
+  width: 34px;
+  object-fit: cover;
+  border-radius: 50%;
 }
 
 .booking-hero-content h1 {
@@ -1944,7 +1944,7 @@ a:has(> .stat-card) {
 
 .apartment-photo {
   width: 100%;
-  height: 170px;
+  height: 120px;
   object-fit: cover;
   border-radius: var(--radius-md);
   display: block;
@@ -1962,8 +1962,8 @@ a:has(> .stat-card) {
 
 .apartment-card-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 18px;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 16px;
   margin-top: 20px;
 }
 

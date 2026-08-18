@@ -4,7 +4,6 @@ import { ApiError, getAvailability, submitBookingRequest } from "../api";
 import { ApartmentPhoto } from "../ApartmentPhoto";
 import { BrandBackdrop } from "../Backdrop";
 import logo from "../assets/logo.png";
-import loginPhoto from "../assets/login-photo.webp";
 import { EmptyState } from "../EmptyState";
 import { SkeletonRows } from "../Skeleton";
 import type { Apartment } from "../types";
@@ -82,11 +81,11 @@ export default function Booking() {
   return (
     <div>
       <div className="booking-hero">
-        <img src={loginPhoto} alt="" className="booking-hero-photo" aria-hidden="true" />
-        <div className="booking-hero-scrim" aria-hidden="true" />
         <BrandBackdrop />
         <div className="booking-hero-content">
-          <img src={logo} alt="GS Apartments" className="booking-hero-logo" />
+          <div className="booking-hero-logo-chip">
+            <img src={logo} alt="GS Apartments" className="booking-hero-logo" />
+          </div>
           <h1>Book directly with us</h1>
           <p>Pick your dates, choose an apartment, and we'll confirm with you personally.</p>
           <div className="booking-trust-row">

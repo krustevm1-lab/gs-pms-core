@@ -213,6 +213,10 @@ export function syncChannelListing(id: string): Promise<FeedSyncResult> {
   return request(`/channel-listings/${id}/sync`, { method: "POST" });
 }
 
+export function calendarExportUrl(listingId: string, exportToken: string): string {
+  return `${BASE_URL}/channel-listings/${listingId}/calendar.ics?token=${exportToken}`;
+}
+
 export function getSharedGroups(): Promise<SharedInventoryGroup[]> {
   return request("/shared-groups");
 }

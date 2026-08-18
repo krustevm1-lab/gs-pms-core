@@ -223,6 +223,10 @@ class ChannelListingOut(BaseModel):
     external_listing_id: str | None
     feed_url: str | None
     active: bool
+    # Used by the frontend to build the full /channel-listings/{id}/calendar.ics?token=...
+    # export URL - not a secret in the schema sense (Admin-only route anyway),
+    # just the piece the client can't compute itself.
+    export_token: str
 
 
 class ChannelListingCreateIn(BaseModel):

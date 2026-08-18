@@ -91,6 +91,17 @@ just restart the app — `run_migrations()` in `api/deps.py` runs it automatical
 real `OperationalError: no such column` from schema drift before this was wired in (adding columns
 to `SharedInventoryGroup`) — exactly the failure mode this exists to prevent.
 
+**Calendar export - two-way sync without a paid channel manager** (2026-08-18): `ical_export.py`
+builds the reverse of what `importers/ical.py` consumes - a real `.ics` feed per `ChannelListing`
+(`GET /channel-listings/{id}/calendar.ics`) that Booking.com/Airbnb can subscribe to via their own
+native "import calendar" feature, so a DIRECT reservation (or a booking from the *other* channel)
+blocks those dates externally too - closing the one-way gap that existed before, for free. Excludes a
+listing's own channel from its own feed (no point telling Booking.com about a booking it already
+knows about). Deliberately unauthenticated - Booking/Airbnb's servers fetch this directly and can't
+carry a session cookie - gated instead by an HMAC token (same signing technique `api/auth.py` already
+uses for session cookies) derived from the listing's id and `SESSION_SECRET`, so there's no new
+column or secret to store/backfill/rotate separately. Copy the link from the Calendar Feeds page.
+
 ## What's here
 
 - `src/gs_pms/domain/` — SQLAlchemy models: `Organization`, `Apartment`, `ChannelListing`, `Guest`,

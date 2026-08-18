@@ -13,6 +13,7 @@ from gs_pms.api.routers import (  # noqa: E402
     apartments,
     audit,
     auth,
+    calendar_export,
     channel_listings,
     dashboard,
     gmail_sync,
@@ -60,6 +61,11 @@ app.add_middleware(
 )
 
 app.include_router(auth.router)
+# Public by design - no auth dependency. Booking.com/Airbnb fetch this
+# directly from their own servers and can't carry a session cookie; the
+# per-listing HMAC token in the URL itself is what gates access instead
+# (see calendar_export.py's module docstring).
+app.include_router(calendar_export.router)
 
 _protected = [Depends(require_active_session)]
 # Admin-only: the technical/system-config surface (feed URLs, sync history,

@@ -10,6 +10,7 @@ from gs_pms.api.schemas import (
     FeedSyncOut,
 )
 from gs_pms.domain.models import ChannelListing
+from gs_pms.ical_export import export_token
 from gs_pms.importers.ical import IcalFetchError, fetch_ical_feed, sync_ical_feed
 
 router = APIRouter(prefix="/channel-listings", tags=["channel-listings"])
@@ -24,6 +25,7 @@ def _to_out(listing: ChannelListing) -> ChannelListingOut:
         external_listing_id=listing.external_listing_id,
         feed_url=listing.feed_url,
         active=listing.active,
+        export_token=export_token(listing.id),
     )
 
 

@@ -1,7 +1,8 @@
-import { ChevronRight, Loader2, Plus, RefreshCw, Save } from "lucide-react";
+import { ChevronRight, Copy, Loader2, Plus, RefreshCw, Save } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   ApiError,
+  calendarExportUrl,
   createChannelListing,
   getApartments,
   getChannelListings,
@@ -83,6 +84,16 @@ export default function CalendarFeeds() {
     await updateChannelListing(listing.id, { feed_url: draftFor(listing.id, listing.feed_url) });
     refresh();
     showToast(`Feed URL saved for ${listing.apartment_code} ${listing.channel}.`);
+  }
+
+  async function copyExportLink(listing: ChannelListing) {
+    const url = calendarExportUrl(listing.id, listing.export_token);
+    try {
+      await navigator.clipboard.writeText(url);
+      showToast(`Export link for ${listing.apartment_code} ${listing.channel} copied.`);
+    } catch {
+      showToast(url, "error");
+    }
   }
 
   async function toggleListingActive(listing: ChannelListing) {
@@ -266,10 +277,21 @@ export default function CalendarFeeds() {
                               {listing.active ? "ACTIVE" : "INACTIVE"}
                             </span>
                           </div>
-                          <button className="link-button" onClick={() => toggleListingActive(listing)}>
-                            {listing.active ? "Deactivate" : "Activate"}
-                          </button>
+                          <div style={{ display: "flex", gap: 12 }}>
+                            <button className="link-button" onClick={() => copyExportLink(listing)}>
+                              <Copy size={13} />
+                              Copy export link
+                            </button>
+                            <button className="link-button" onClick={() => toggleListingActive(listing)}>
+                              {listing.active ? "Deactivate" : "Activate"}
+                            </button>
+                          </div>
                         </div>
+
+                        <p className="subtitle">
+                          Paste the export link into {listing.channel === "BOOKING" ? "Booking.com" : "Airbnb"}'s
+                          calendar sync settings so a Direct or other-channel booking here blocks it there too.
+                        </p>
 
                         <div className="form-grid">
                           <label>

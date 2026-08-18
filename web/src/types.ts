@@ -161,6 +161,7 @@ export type ChannelListing = {
   external_listing_id: string | null;
   feed_url: string | null;
   active: boolean;
+  export_token: string;
 };
 
 export type ChannelListingCreateInput = {

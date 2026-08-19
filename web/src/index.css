@@ -2075,10 +2075,9 @@ a:has(> .stat-card) {
   color: var(--ink-primary);
 }
 
-/* Reservations register: sticky header + sticky identity columns, so a
-   20-column-wide, 40+ row table stays orientable while scrolling in either
-   direction. Explicit classes rather than nth-child, same reasoning as
-   .date-col - column order drifts as the table gains columns over time.
+/* Reservations register: sticky header, so a 20-column-wide, 40+ row
+   table stays orientable while scrolling vertically. (Sticky left columns
+   were tried too but made the table unusable in practice - removed.)
    border-collapse must be "separate" here since sticky positioning on
    table cells doesn't work reliably under "collapse" in most browsers. */
 .register-scroll {
@@ -2099,39 +2098,6 @@ a:has(> .stat-card) {
   z-index: 3;
   background: var(--surface);
   box-shadow: 0 1px 0 var(--gridline);
-}
-
-.register-sticky-col {
-  position: sticky;
-  z-index: 1;
-  background: var(--surface);
-  max-width: 140px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.register-sticky-col.register-col-firma {
-  left: 0;
-  width: 120px;
-}
-
-.register-sticky-col.register-col-guest {
-  left: 120px;
-  width: 140px;
-  box-shadow: 1px 0 0 var(--gridline);
-}
-
-thead .register-sticky-col {
-  z-index: 4;
-}
-
-.register-scroll tbody tr:hover .register-sticky-col {
-  background: var(--table-hover);
-}
-
-.register-scroll tr.muted .register-sticky-col {
-  background: color-mix(in srgb, var(--ink-muted) 6%, var(--surface));
 }
 
 /* Owner sum / Firma sum are the payout this whole register exists to

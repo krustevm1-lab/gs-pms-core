@@ -155,15 +155,16 @@ rare exception. Existing production data was backfilled once (28 already-active 
 reservations that predated this change, updated via the live API so each got a normal audit log entry)
 to match the new default - not a migration, a one-time correction.
 
-**Reservations register polish - sticky header/columns, bolded payouts, cancelled tint, compact rows**
+**Reservations register polish - sticky header, bolded payouts, cancelled tint, compact rows**
 (2026-08-19): the register is a 20-column, 40+ row table, so `.register-scroll` gives it its own
-bounded scroll box (`max-height: 70vh`) with a sticky header row and the Firma/Guest columns pinned to
-the left (`.register-sticky-col`) - `border-collapse: separate` is required here since sticky
-positioning on table cells doesn't work reliably under `collapse`. Owner sum/Firma sum get bold text
-and a light tint (`.register-money-cell`) since they're the actual payout the register exists to
-compute. Cancelled/muted rows now get a background tint, not just dimmed text - a small change to the
-global `tr.muted td` rule already shared by SyncRuns, Users, Oversight, and Housekeeping, so all five
-tables benefit consistently. `.register-compact` tightens padding for this table only.
+bounded scroll box (`max-height: 70vh`) with a sticky header row - `border-collapse: separate` is
+required here since sticky positioning on table cells doesn't work reliably under `collapse`. (Sticky
+left columns for Firma/Guest were tried too and shipped briefly, but made the table unusable in
+practice per direct feedback - removed same-day.) Owner sum/Firma sum get bold text and a light tint
+(`.register-money-cell`) since they're the actual payout the register exists to compute. Cancelled/muted
+rows now get a background tint, not just dimmed text - a small change to the global `tr.muted td` rule
+already shared by SyncRuns, Users, Oversight, and Housekeeping, so all five tables benefit consistently.
+`.register-compact` tightens padding for this table only.
 
 ## What's here
 

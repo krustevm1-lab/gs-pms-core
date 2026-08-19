@@ -354,8 +354,8 @@ export default function Reservations() {
             <table>
               <thead>
                 <tr>
-                  <th className="register-sticky-col register-col-firma">Firma</th>
-                  <th className="register-sticky-col register-col-guest">Guest</th>
+                  <th>Firma</th>
+                  <th>Guest</th>
                   <th>Platform</th>
                   <th>Service</th>
                   <th>Apartment</th>
@@ -383,10 +383,8 @@ export default function Reservations() {
 
                   return (
                     <tr key={r.id} className={r.status === "CANCELLED" ? "muted" : ""}>
-                      <td className="register-sticky-col register-col-firma">
-                        {apartment?.organization.name ?? "—"}
-                      </td>
-                      <td className="register-sticky-col register-col-guest">
+                      <td>{apartment?.organization.name ?? "—"}</td>
+                      <td>
                         {editingGuestId === r.id ? (
                           <div className="inline-edit-row">
                             <input

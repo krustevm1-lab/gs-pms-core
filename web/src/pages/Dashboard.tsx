@@ -51,9 +51,9 @@ export default function Dashboard() {
       <p className="subtitle">{data.today}</p>
 
       <section className="stat-grid">
-        <StatCard icon={LogIn} label="Arrivals today" value={data.arrivals_today.length} />
-        <StatCard icon={LogOut} label="Departures today" value={data.departures_today.length} />
-        <StatCard icon={DoorOpen} label="In house" value={data.in_house.length} />
+        <StatCard icon={LogIn} label="Arrivals today" value={data.arrivals_today.length} variant="arrivals" />
+        <StatCard icon={LogOut} label="Departures today" value={data.departures_today.length} variant="departures" />
+        <StatCard icon={DoorOpen} label="In house" value={data.in_house.length} variant="inhouse" />
         <StatCard icon={ClipboardCheck} label="Active reservations" value={data.active_reservation_count} />
         <StatCard
           icon={AlertTriangle}
@@ -68,6 +68,18 @@ export default function Dashboard() {
         <section className="card">
           <h2>Arrivals today</h2>
           <ReservationMiniList items={data.arrivals_today} emptyText="No arrivals today." />
+        </section>
+
+        <section className="card">
+          <h2>Departures today</h2>
+          <ReservationMiniList items={data.departures_today} emptyText="No departures today." />
+        </section>
+      </div>
+
+      <div className="two-col">
+        <section className="card">
+          <h2>In house</h2>
+          <ReservationMiniList items={data.in_house} emptyText="Nobody in house right now." dateField="check_out" showDate />
         </section>
 
         <section className="card">
@@ -91,15 +103,18 @@ function StatCard({
   value,
   warning,
   linkTo,
+  variant,
 }: {
   icon: React.ComponentType<{ size?: number }>;
   label: string;
   value: number;
   warning?: boolean;
   linkTo?: string;
+  variant?: "arrivals" | "departures" | "inhouse";
 }) {
+  const variantClass = warning ? "stat-card-warning" : variant ? `stat-card-${variant}` : "";
   const body = (
-    <div className={`stat-card ${warning ? "stat-card-warning" : ""}`}>
+    <div className={`stat-card ${variantClass}`}>
       <Icon size={16} />
       <span>{label}</span>
       <strong>{value}</strong>
@@ -139,10 +154,12 @@ function ReservationMiniList({
   items,
   emptyText,
   showDate,
+  dateField = "check_in",
 }: {
   items: Reservation[];
   emptyText: string;
   showDate?: boolean;
+  dateField?: "check_in" | "check_out";
 }) {
   if (items.length === 0) return <p className="subtitle">{emptyText}</p>;
 
@@ -152,7 +169,7 @@ function ReservationMiniList({
         <li key={r.id}>
           <strong>{r.apartment_code}</strong>
           <span className={`channel-badge channel-badge-${r.channel}`}>{r.channel}</span>
-          {showDate && <span className="subtitle">{r.check_in}</span>}
+          {showDate && <span className="subtitle">{r[dateField]}</span>}
         </li>
       ))}
     </ul>

@@ -47,6 +47,14 @@
   --ch-airbnb: #eb6834; /* slot 2: orange */
   --ch-direct: #1baf7a; /* slot 3: aqua */
 
+  /* Dashboard stat-card accents - unused slots (4/6/7) of the same
+     validated 8-hue categorical palette, so they're distinct from both the
+     channel identity above (slots 1-3) and the reserved status colors
+     below, never reused elsewhere. */
+  --stat-arrivals: #4a3aa7; /* slot 7: violet */
+  --stat-departures: #eda100; /* slot 4: yellow */
+  --stat-inhouse: #008300; /* slot 6: green */
+
   /* Status (reserved, never reused for a channel) */
   --status-good: #0ca30c;
   --status-warning: #fab219;
@@ -107,6 +115,10 @@
     --ch-airbnb: #d95926;
     --ch-direct: #199e70;
 
+    --stat-arrivals: #9085e9;
+    --stat-departures: #c98500;
+    --stat-inhouse: #008300;
+
     /* good/warning are the dataviz skill's "fixed, never themed" status
        steps - they clear 3:1 on our dark surface as-is. critical does not
        (3.04:1, uncomfortably thin against #1e293b vs. the skill's #1a1a19
@@ -152,6 +164,10 @@
   --ch-booking: #3987e5;
   --ch-airbnb: #d95926;
   --ch-direct: #199e70;
+
+  --stat-arrivals: #9085e9;
+  --stat-departures: #c98500;
+  --stat-inhouse: #008300;
 
   --status-critical: #e66767;
 
@@ -1301,6 +1317,33 @@ a:has(> .stat-card):hover .stat-card {
 
 .stat-card-warning strong {
   color: color-mix(in srgb, var(--status-warning) 65%, var(--mix-shade));
+}
+
+.stat-card-arrivals {
+  border-color: color-mix(in srgb, var(--stat-arrivals) 45%, transparent);
+  background: color-mix(in srgb, var(--stat-arrivals) 10%, var(--mix-tint));
+}
+
+.stat-card-arrivals svg {
+  color: color-mix(in srgb, var(--stat-arrivals) 70%, var(--mix-shade));
+}
+
+.stat-card-departures {
+  border-color: color-mix(in srgb, var(--stat-departures) 45%, transparent);
+  background: color-mix(in srgb, var(--stat-departures) 10%, var(--mix-tint));
+}
+
+.stat-card-departures svg {
+  color: color-mix(in srgb, var(--stat-departures) 70%, var(--mix-shade));
+}
+
+.stat-card-inhouse {
+  border-color: color-mix(in srgb, var(--stat-inhouse) 45%, transparent);
+  background: color-mix(in srgb, var(--stat-inhouse) 10%, var(--mix-tint));
+}
+
+.stat-card-inhouse svg {
+  color: color-mix(in srgb, var(--stat-inhouse) 70%, var(--mix-shade));
 }
 
 /* Channel mix bar chart - see dataviz pass: fixed categorical order reused

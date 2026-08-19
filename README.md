@@ -166,6 +166,17 @@ rows now get a background tint, not just dimmed text - a small change to the glo
 already shared by SyncRuns, Users, Oversight, and Housekeeping, so all five tables benefit consistently.
 `.register-compact` tightens padding for this table only.
 
+**Dashboard polish - the two unused lists, categorical stat-card colors** (2026-08-19): the summary
+endpoint already returned `departures_today` and `in_house`, but the Dashboard only showed their counts,
+never who they were - `ReservationMiniList` now renders both (In house shows `check_out`, not `check_in`,
+via a new `dateField` prop, since knowing when someone's leaving is the useful date once they're already
+checked in). Arrivals/Departures/In-house stat cards get distinct accent colors
+(`--stat-arrivals`/`--stat-departures`/`--stat-inhouse`) drawn from slots 4/6/7 of the same validated
+8-hue categorical palette already used for channel identity (slots 1-3: Booking/Airbnb/Direct) - picked
+specifically so they never collide with either the channel colors or the reserved status palette
+(KAMM-pending's existing warning treatment is untouched). Active reservations stays neutral since it's
+an aggregate, not an actionable category.
+
 ## What's here
 
 - `src/gs_pms/domain/` — SQLAlchemy models: `Organization`, `Apartment`, `ChannelListing`, `Guest`,

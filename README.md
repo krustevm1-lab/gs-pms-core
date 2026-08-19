@@ -177,6 +177,15 @@ specifically so they never collide with either the channel colors or the reserve
 (KAMM-pending's existing warning treatment is untouched). Active reservations stays neutral since it's
 an aggregate, not an actionable category.
 
+**Calendar polish - today marker, Today button, redesigned reservation modal** (2026-08-19): the monthly
+grid had no way to spot "now" at a glance (only weekends were shaded) and no quick way back to the
+current month once you'd navigated away - today's row now gets an accent border + tint (taking priority
+over the weekend shade when both apply), and a "Today" button sits next to the prev/next arrows. The
+reservation-detail modal (click any booking) was a flat label/value list; restructured with the apartment
+code as an eyebrow, guest name as the heading, the channel badge pulled out next to it, check-in/check-out
+collapsed into one "Stay" line with computed nights, and status shown as the same `pill`/`pill-active`
+component used elsewhere instead of plain text.
+
 ## What's here
 
 - `src/gs_pms/domain/` — SQLAlchemy models: `Organization`, `Apartment`, `ChannelListing`, `Guest`,

@@ -21,6 +21,16 @@ function monthKeyToday(): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
 }
 
+function todayISO(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+function nightsBetween(checkIn: string, checkOut: string): number {
+  const ms = new Date(checkOut).getTime() - new Date(checkIn).getTime();
+  return Math.round(ms / (1000 * 60 * 60 * 24));
+}
+
 function shiftMonth(monthKey: string, delta: number): string {
   const [year, month] = monthKey.split("-").map(Number);
   const date = new Date(year, month - 1 + delta, 1);
@@ -95,6 +105,7 @@ export default function Calendar() {
   }
 
   const days = useMemo(() => daysInMonth(monthKey), [monthKey]);
+  const today = useMemo(() => todayISO(), []);
 
   const visibleApartments = useMemo(
     () => (apartmentFilter ? apartments.filter((a) => a.id === apartmentFilter) : apartments),
@@ -150,6 +161,9 @@ export default function Calendar() {
           <button className="secondary" onClick={() => setMonthKey((m) => shiftMonth(m, 1))} aria-label="Next month">
             <ChevronRight size={15} />
           </button>
+          <button className="secondary month-nav-today" onClick={() => setMonthKey(monthKeyToday())}>
+            Today
+          </button>
         </div>
 
         <select value={apartmentFilter} onChange={(e) => setApartmentFilter(e.target.value)}>
@@ -201,7 +215,12 @@ export default function Calendar() {
             </thead>
             <tbody>
               {days.map((day) => (
-                <tr key={day.date} className={day.isWeekend ? "weekend" : ""}>
+                <tr
+                  key={day.date}
+                  className={[day.isWeekend && "weekend", day.date === today && "today"]
+                    .filter(Boolean)
+                    .join(" ")}
+                >
                   <th className="calendar-date-col">
                     {day.day} <span className="subtitle">{day.weekday}</span>
                   </th>
@@ -235,17 +254,24 @@ export default function Calendar() {
             <button className="modal-close" onClick={() => setSelected(null)}>
               ×
             </button>
-            <h2>{selected.guest_name ?? selected.apartment_code}</h2>
-            <p className={`channel-badge channel-badge-${selected.channel}`}>{selected.channel}</p>
+            <div className="modal-header">
+              <p className="eyebrow">{selected.apartment_code}</p>
+              <h2>{selected.guest_name ?? "Guest name unknown"}</h2>
+              <span className={`channel-badge channel-badge-${selected.channel}`}>{selected.channel}</span>
+            </div>
             <dl className="details-list">
-              <dt>Apartment</dt>
-              <dd>{selected.apartment_code}</dd>
-              <dt>Check-in</dt>
-              <dd>{selected.check_in}</dd>
-              <dt>Check-out</dt>
-              <dd>{selected.check_out}</dd>
+              <dt>Stay</dt>
+              <dd>
+                {selected.check_in} → {selected.check_out} (
+                {nightsBetween(selected.check_in, selected.check_out)} night
+                {nightsBetween(selected.check_in, selected.check_out) === 1 ? "" : "s"})
+              </dd>
               <dt>Status</dt>
-              <dd>{selected.status}</dd>
+              <dd>
+                <span className={`pill ${selected.status === "ACTIVE" ? "pill-active" : "pill-cancelled"}`}>
+                  {selected.status}
+                </span>
+              </dd>
               <dt>Notes</dt>
               <dd>{selected.notes ?? "—"}</dd>
             </dl>

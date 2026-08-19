@@ -1510,6 +1510,13 @@ a:has(> .stat-card) {
   color: var(--ink-primary);
 }
 
+.month-nav-today {
+  width: auto !important;
+  padding: 0 12px !important;
+  font-size: 12px;
+  font-weight: 600;
+}
+
 /* Legend: swatch dot + text label, never color-alone identity. */
 .legend {
   display: flex;
@@ -1624,6 +1631,19 @@ a:has(> .stat-card) {
   background: var(--calendar-weekend-bg);
 }
 
+/* Today's row - takes priority over the weekend tint when both apply,
+   since knowing "this is now" is more useful than "this is a weekend". */
+.calendar-table tr.today td,
+.calendar-table tr.today th {
+  background: color-mix(in srgb, var(--brand) 10%, var(--surface));
+}
+
+.calendar-table tr.today th.calendar-date-col {
+  color: var(--brand-strong);
+  font-weight: 700;
+  box-shadow: inset 3px 0 0 var(--brand);
+}
+
 .calendar-table td.occupied {
   padding: 2px;
 }
@@ -1698,12 +1718,25 @@ a:has(> .stat-card) {
   color: var(--ink-secondary);
 }
 
+.modal-header {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-right: 20px;
+}
+
+.modal-header h2 {
+  margin: 0;
+}
+
 .details-list {
   display: grid;
   grid-template-columns: auto 1fr;
   gap: 6px 12px;
   font-size: 13px;
-  margin-top: 10px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--gridline);
 }
 
 .details-list dt {

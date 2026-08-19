@@ -350,12 +350,12 @@ export default function Reservations() {
         ) : reservations.length === 0 ? (
           <EmptyState title="No reservations yet" subtitle="The sea is calm… for now." />
         ) : (
-          <div style={{ overflowX: "auto" }}>
+          <div className="register-scroll register-compact">
             <table>
               <thead>
                 <tr>
-                  <th>Firma</th>
-                  <th>Guest</th>
+                  <th className="register-sticky-col register-col-firma">Firma</th>
+                  <th className="register-sticky-col register-col-guest">Guest</th>
                   <th>Platform</th>
                   <th>Service</th>
                   <th>Apartment</th>
@@ -366,8 +366,8 @@ export default function Reservations() {
                   <th>Breakfast</th>
                   <th>Owner</th>
                   <th>Owner %</th>
-                  <th>Owner sum</th>
-                  <th>Firma sum</th>
+                  <th className="register-money-cell">Owner sum</th>
+                  <th className="register-money-cell">Firma sum</th>
                   <th>Status</th>
                   <th>Paid</th>
                   <th>Notes</th>
@@ -383,8 +383,10 @@ export default function Reservations() {
 
                   return (
                     <tr key={r.id} className={r.status === "CANCELLED" ? "muted" : ""}>
-                      <td>{apartment?.organization.name ?? "—"}</td>
-                      <td>
+                      <td className="register-sticky-col register-col-firma">
+                        {apartment?.organization.name ?? "—"}
+                      </td>
+                      <td className="register-sticky-col register-col-guest">
                         {editingGuestId === r.id ? (
                           <div className="inline-edit-row">
                             <input
@@ -466,8 +468,8 @@ export default function Reservations() {
                       </td>
                       <td>{apartment?.owner?.name ?? "Unassigned"}</td>
                       <td>60%</td>
-                      <td>{money(ownerSum)}</td>
-                      <td>{money(firmaSum)}</td>
+                      <td className="register-money-cell">{money(ownerSum)}</td>
+                      <td className="register-money-cell">{money(firmaSum)}</td>
                       <td>
                         <span className={`pill ${r.status === "ACTIVE" ? "pill-active" : "pill-cancelled"}`}>
                           {r.status}

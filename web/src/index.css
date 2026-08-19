@@ -1051,6 +1051,7 @@ tbody tr:hover td {
 
 tr.muted td {
   color: var(--ink-muted);
+  background: color-mix(in srgb, var(--ink-muted) 6%, var(--surface));
 }
 
 .mono {
@@ -2072,4 +2073,76 @@ a:has(> .stat-card) {
   font-weight: 700;
   border-top: 2px solid var(--gridline);
   color: var(--ink-primary);
+}
+
+/* Reservations register: sticky header + sticky identity columns, so a
+   20-column-wide, 40+ row table stays orientable while scrolling in either
+   direction. Explicit classes rather than nth-child, same reasoning as
+   .date-col - column order drifts as the table gains columns over time.
+   border-collapse must be "separate" here since sticky positioning on
+   table cells doesn't work reliably under "collapse" in most browsers. */
+.register-scroll {
+  max-height: 70vh;
+  overflow: auto;
+  border-radius: 10px;
+  border: 1px solid var(--gridline);
+}
+
+.register-scroll table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.register-scroll thead th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--surface);
+  box-shadow: 0 1px 0 var(--gridline);
+}
+
+.register-sticky-col {
+  position: sticky;
+  z-index: 1;
+  background: var(--surface);
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.register-sticky-col.register-col-firma {
+  left: 0;
+  width: 120px;
+}
+
+.register-sticky-col.register-col-guest {
+  left: 120px;
+  width: 140px;
+  box-shadow: 1px 0 0 var(--gridline);
+}
+
+thead .register-sticky-col {
+  z-index: 4;
+}
+
+.register-scroll tbody tr:hover .register-sticky-col {
+  background: var(--table-hover);
+}
+
+.register-scroll tr.muted .register-sticky-col {
+  background: color-mix(in srgb, var(--ink-muted) 6%, var(--surface));
+}
+
+/* Owner sum / Firma sum are the payout this whole register exists to
+   compute - bolded and lightly tinted so the bottom-line numbers are
+   scannable without reading every column. */
+.register-money-cell {
+  font-weight: 700;
+  background: color-mix(in srgb, var(--status-good) 8%, transparent);
+}
+
+.register-compact th,
+.register-compact td {
+  padding: 5px 6px;
 }

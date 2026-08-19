@@ -65,13 +65,19 @@ export default function Dashboard() {
       </section>
 
       <div className="two-col">
-        <section className="card">
-          <h2>Arrivals today</h2>
+        <section className="card mini-list-card mini-list-card-arrivals">
+          <h2>
+            <LogIn size={17} />
+            Arrivals today
+          </h2>
           <ReservationMiniList items={data.arrivals_today} emptyText="No arrivals today." />
         </section>
 
-        <section className="card">
-          <h2>Departures today</h2>
+        <section className="card mini-list-card mini-list-card-departures">
+          <h2>
+            <LogOut size={17} />
+            Departures today
+          </h2>
           <ReservationMiniList items={data.departures_today} emptyText="No departures today." />
         </section>
       </div>

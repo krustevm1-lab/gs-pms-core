@@ -1320,42 +1320,53 @@ a:has(> .stat-card):hover .stat-card {
 }
 
 .stat-card-arrivals {
-  border-color: color-mix(in srgb, var(--stat-arrivals) 55%, transparent);
-  background: color-mix(in srgb, var(--stat-arrivals) 16%, var(--mix-tint));
+  border-color: color-mix(in srgb, var(--stat-arrivals) 45%, transparent);
+  background: color-mix(in srgb, var(--stat-arrivals) 10%, var(--mix-tint));
 }
 
 .stat-card-arrivals svg {
   color: color-mix(in srgb, var(--stat-arrivals) 70%, var(--mix-shade));
 }
 
-.stat-card-arrivals strong {
-  color: color-mix(in srgb, var(--stat-arrivals) 70%, var(--mix-shade));
-}
-
 .stat-card-departures {
-  border-color: color-mix(in srgb, var(--stat-departures) 55%, transparent);
-  background: color-mix(in srgb, var(--stat-departures) 16%, var(--mix-tint));
+  border-color: color-mix(in srgb, var(--stat-departures) 45%, transparent);
+  background: color-mix(in srgb, var(--stat-departures) 10%, var(--mix-tint));
 }
 
 .stat-card-departures svg {
   color: color-mix(in srgb, var(--stat-departures) 70%, var(--mix-shade));
 }
 
-.stat-card-departures strong {
-  color: color-mix(in srgb, var(--stat-departures) 70%, var(--mix-shade));
-}
-
 .stat-card-inhouse {
-  border-color: color-mix(in srgb, var(--stat-inhouse) 55%, transparent);
-  background: color-mix(in srgb, var(--stat-inhouse) 16%, var(--mix-tint));
+  border-color: color-mix(in srgb, var(--stat-inhouse) 45%, transparent);
+  background: color-mix(in srgb, var(--stat-inhouse) 10%, var(--mix-tint));
 }
 
 .stat-card-inhouse svg {
   color: color-mix(in srgb, var(--stat-inhouse) 70%, var(--mix-shade));
 }
 
-.stat-card-inhouse strong {
-  color: color-mix(in srgb, var(--stat-inhouse) 70%, var(--mix-shade));
+/* Dashboard's "Arrivals today" / "Departures today" list sections - a
+   colored left stripe + matching heading/icon ties each section back to
+   its stat tile above, without tinting the whole card (that's reserved
+   for the tile itself). */
+.mini-list-card {
+  border-left: 4px solid var(--card-accent);
+}
+
+.mini-list-card h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--card-accent);
+}
+
+.mini-list-card-arrivals {
+  --card-accent: var(--stat-arrivals);
+}
+
+.mini-list-card-departures {
+  --card-accent: var(--stat-departures);
 }
 
 /* Channel mix bar chart - see dataviz pass: fixed categorical order reused

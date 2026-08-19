@@ -33,6 +33,7 @@ import CalendarFeeds from "./pages/CalendarFeeds";
 import Dashboard from "./pages/Dashboard";
 import Guests from "./pages/Guests";
 import Housekeeping from "./pages/Housekeeping";
+import HousekeepingCleaner from "./pages/HousekeepingCleaner";
 import KammReview from "./pages/KammReview";
 import Login from "./pages/Login";
 import Oversight from "./pages/Oversight";
@@ -50,6 +51,9 @@ export default function App() {
       {/* Public, no login - a guest reaches this directly, never through
           the authenticated shell below. */}
       <Route path="/book" element={<Booking />} />
+      {/* Public, token-gated (not a login) - cleaning staff open a
+          bookmarked link, see housekeeping_cleaner.py's docstring. */}
+      <Route path="/housekeeping-cleaner" element={<HousekeepingCleaner />} />
       <Route path="/*" element={<AuthenticatedApp />} />
     </Routes>
   );

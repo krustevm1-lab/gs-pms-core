@@ -186,6 +186,20 @@ code as an eyebrow, guest name as the heading, the channel badge pulled out next
 collapsed into one "Stay" line with computed nights, and status shown as the same `pill`/`pill-active`
 component used elsewhere instead of plain text.
 
+**Public, token-gated Housekeeping view for cleaning staff, in Bulgarian** (2026-08-19): cleaners have no
+accounts and, being older non-technical staff, shouldn't need a login screen - `/housekeeping-cleaner`
+is a standalone phone-first page (big cards, big tap targets, no sidebar chrome) gated by a `token` query
+param instead of a session, verified with the same HMAC-against-`SESSION_SECRET` technique as the
+calendar export feed (`ical_export.py`) - one token for the whole list, not per-resource, since there's
+only ever one cleaner view. The housekeeping business logic (list/mark-clean/mark-pending, previously
+inline in the router) moved to `housekeeping.py` so both the authenticated Manager/Admin router and the
+new public `housekeeping_cleaner.py` router share one implementation instead of two copies that could
+drift. The internal Housekeeping page gained a "Copy link" button (`GET /housekeeping/cleaner-link`,
+protected) that fetches the current token and builds the full URL for pasting into a message. Scoped to
+just this one page - the Bulgarian translation is a good-faith pass (not a fluent speaker's), worth a
+native check before it's the only thing cleaning staff ever see; the rest of the app (Manager/Admin)
+stays English by design, not a step toward broader i18n.
+
 ## What's here
 
 - `src/gs_pms/domain/` — SQLAlchemy models: `Organization`, `Apartment`, `ChannelListing`, `Guest`,

@@ -210,6 +210,10 @@ class MarkCleanIn(BaseModel):
     notes: str | None = None
 
 
+class HousekeepingCleanerLinkOut(BaseModel):
+    token: str
+
+
 class SharedApartmentOptionOut(BaseModel):
     apartment_id: str
     apartment_code: str

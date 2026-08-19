@@ -199,6 +199,30 @@ export function markPending(reservationId: string): Promise<HousekeepingItem> {
   return request(`/housekeeping/${reservationId}/mark-pending`, { method: "POST" });
 }
 
+export function getHousekeepingCleanerLink(): Promise<{ token: string }> {
+  return request("/housekeeping/cleaner-link");
+}
+
+// Public, token-gated - no session cookie needed, matches how a cleaner
+// actually reaches this (a bookmarked link, not a login).
+export function getCleanerHousekeeping(token: string): Promise<HousekeepingItem[]> {
+  return request(`/housekeeping-cleaner?token=${encodeURIComponent(token)}`);
+}
+
+export function markCleanerClean(reservationId: string, token: string): Promise<HousekeepingItem> {
+  return request(
+    `/housekeeping-cleaner/${reservationId}/mark-clean?token=${encodeURIComponent(token)}`,
+    { method: "POST" },
+  );
+}
+
+export function markCleanerPending(reservationId: string, token: string): Promise<HousekeepingItem> {
+  return request(
+    `/housekeeping-cleaner/${reservationId}/mark-pending?token=${encodeURIComponent(token)}`,
+    { method: "POST" },
+  );
+}
+
 export function resolveSharedQueueItem(
   id: string,
   input: { apartment_id?: string | null; note?: string | null },

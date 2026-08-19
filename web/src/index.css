@@ -1908,6 +1908,110 @@ a:has(> .stat-card) {
   padding: 32px 24px 64px;
 }
 
+/* Housekeeping cleaner view - public, token-gated, phone-first for older
+   non-technical staff: narrower column, one big card per checkout instead
+   of a dense table, oversized tap targets rather than compact controls. */
+.cleaner-page {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+  background: var(--page);
+  min-height: 100vh;
+}
+
+.cleaner-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.cleaner-summary {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.cleaner-stat {
+  flex: 1;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  text-align: center;
+}
+
+.cleaner-stat strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 26px;
+  color: var(--ink-primary);
+}
+
+.cleaner-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 16px 18px;
+  margin-bottom: 12px;
+  box-shadow: var(--shadow-resting);
+}
+
+.cleaner-card.done {
+  opacity: 0.65;
+}
+
+.cleaner-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+  gap: 10px;
+}
+
+.cleaner-card-apartment {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.cleaner-card-detail {
+  font-size: 14px;
+  color: var(--ink-secondary);
+  margin: 2px 0;
+}
+
+.cleaner-card-button {
+  width: 100%;
+  margin-top: 12px;
+  padding: 14px;
+  font-size: 16px;
+  font-weight: 700;
+  border-radius: 10px;
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.cleaner-card-button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.cleaner-card-button-clean {
+  background: var(--status-good);
+  color: #fff;
+}
+
+.cleaner-card-button-undo {
+  background: var(--page);
+  color: var(--ink-secondary);
+  border: 1px solid var(--gridline);
+}
+
 /* No photo here (unlike Login) - the only image available at this crop
    showed a busy, cluttered scene that fought with the text instead of
    receding into texture the way it does on Login's full-height layout.

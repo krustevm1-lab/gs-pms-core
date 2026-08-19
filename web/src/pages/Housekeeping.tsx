@@ -1,6 +1,6 @@
-import { Sparkles, Undo2 } from "lucide-react";
+import { Copy, Sparkles, Undo2 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { getHousekeeping, markClean, markPending } from "../api";
+import { getHousekeeping, getHousekeepingCleanerLink, markClean, markPending } from "../api";
 import { EmptyState } from "../EmptyState";
 import { SkeletonRows } from "../Skeleton";
 import { useToast } from "../toast";
@@ -11,6 +11,7 @@ export default function Housekeeping() {
   const [items, setItems] = useState<HousekeepingItem[] | null>(null);
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [copyingLink, setCopyingLink] = useState(false);
 
   function refresh() {
     getHousekeeping()
@@ -19,6 +20,20 @@ export default function Housekeeping() {
   }
 
   useEffect(refresh, []);
+
+  async function handleCopyCleanerLink() {
+    setCopyingLink(true);
+    try {
+      const { token } = await getHousekeepingCleanerLink();
+      const link = `${window.location.origin}/housekeeping-cleaner?token=${token}`;
+      await navigator.clipboard.writeText(link);
+      showToast("Cleaner link copied — no login needed, works in Bulgarian.");
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Could not get the cleaner link.", "error");
+    } finally {
+      setCopyingLink(false);
+    }
+  }
 
   async function handleMarkClean(reservationId: string) {
     setBusyId(reservationId);
@@ -57,6 +72,21 @@ export default function Housekeeping() {
         Checkouts from the last few days through the next two weeks — mark an apartment clean once
         it's ready for the next guest.
       </p>
+
+      <section className="card row-between">
+        <div>
+          <p className="eyebrow">For cleaning staff</p>
+          <h2 className="no-margin">Cleaner link</h2>
+          <p className="subtitle no-margin">
+            A Bulgarian, no-login page for the cleaning staff themselves — copy the link and send it
+            once, they just bookmark it.
+          </p>
+        </div>
+        <button className="secondary" onClick={handleCopyCleanerLink} disabled={copyingLink}>
+          <Copy size={15} />
+          {copyingLink ? "Copying…" : "Copy link"}
+        </button>
+      </section>
 
       <section className="card">
         {items && (

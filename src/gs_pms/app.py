@@ -21,6 +21,7 @@ from gs_pms.api.routers import (  # noqa: E402
     gmail_sync,
     guests,
     housekeeping,
+    housekeeping_cleaner,
     kamm_review,
     oversight,
     owner_ledger,
@@ -73,6 +74,10 @@ app.include_router(calendar_export.router)
 # every submission lands PENDING for an operator to approve separately
 # (booking_requests.router below), never straight onto the real calendar.
 app.include_router(booking.router)
+# Public by design - cleaning staff have no accounts, just a bookmarked
+# link with an HMAC token baked in (housekeeping.cleaner_token). See
+# housekeeping_cleaner.py's module docstring.
+app.include_router(housekeeping_cleaner.router)
 
 _protected = [Depends(require_active_session)]
 # Admin-only: the technical/system-config surface (feed URLs, sync history,

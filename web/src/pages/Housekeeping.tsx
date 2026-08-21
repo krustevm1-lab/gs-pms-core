@@ -254,8 +254,8 @@ export default function Housekeeping() {
                     </button>
                   </span>
                 ) : (
-                  <button className="cell-edit-trigger" onClick={() => startEditingHour(item)}>
-                    <Clock size={12} />
+                  <button className="cleaner-card-hour-trigger" onClick={() => startEditingHour(item)}>
+                    <Clock size={14} />
                     {note ?? "Set hour"}
                     <Pencil size={12} />
                   </button>

@@ -1967,6 +1967,32 @@ a:has(> .stat-card) {
   color: var(--brand-strong);
 }
 
+/* Unlike .cell-edit-trigger (a subtle in-table hover affordance), this
+   needs to read as a button at a glance - it's floating alone on a card,
+   not inside a table where "click to edit" is already the established
+   pattern. Visible icon, tinted background, border - not just text. */
+.cleaner-card-hour-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: color-mix(in srgb, var(--brand) 14%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--brand) 40%, var(--border));
+  border-radius: 999px;
+  padding: 5px 10px;
+  cursor: pointer;
+  color: var(--brand-strong);
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.cleaner-card-hour-trigger:hover {
+  background: color-mix(in srgb, var(--brand) 22%, var(--surface));
+}
+
+.cleaner-card-hour-trigger svg:last-child {
+  opacity: 0.8;
+}
+
 .cleaner-summary {
   display: flex;
   gap: 12px;

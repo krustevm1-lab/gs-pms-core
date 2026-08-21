@@ -1,4 +1,4 @@
-import { Check, Clock, Copy, Pencil, Sparkles, Undo2, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Clock, Copy, Pencil, Sparkles, Undo2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   getHousekeeping,
@@ -24,8 +24,36 @@ function taskKey(item: Pick<CleaningTaskItem, "reservation_id" | "task_type">): 
   return `${item.reservation_id}:${item.task_type}`;
 }
 
+function pad(n: number): string {
+  return String(n).padStart(2, "0");
+}
+
+function todayIso(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+function shiftDate(iso: string, deltaDays: number): string {
+  const d = new Date(iso + "T00:00:00");
+  d.setDate(d.getDate() + deltaDays);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+function formatDate(iso: string): string {
+  const d = new Date(iso + "T00:00:00");
+  return d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+}
+
+function hourNote(item: CleaningTaskItem): string | null {
+  if (!item.hour) return null;
+  if (item.task_type === "DEPARTURE") return `After ${item.hour}`;
+  if (item.task_type === "ARRIVAL") return `By ${item.hour}`;
+  return null;
+}
+
 export default function Housekeeping() {
   const showToast = useToast();
+  const [date, setDate] = useState(todayIso());
   const [items, setItems] = useState<CleaningTaskItem[] | null>(null);
   const [activity, setActivity] = useState<CleaningTaskItem[] | null>(null);
   const [error, setError] = useState("");
@@ -36,13 +64,14 @@ export default function Housekeeping() {
   const [savingHourKey, setSavingHourKey] = useState<string | null>(null);
 
   function refresh() {
-    getHousekeeping()
+    setItems(null);
+    getHousekeeping(date)
       .then(setItems)
       .catch((err) => setError(err instanceof Error ? err.message : "Failed to load housekeeping."));
     getHousekeepingActivity().then(setActivity);
   }
 
-  useEffect(refresh, []);
+  useEffect(refresh, [date]);
 
   async function handleCopyCleanerLink() {
     setCopyingLink(true);
@@ -113,14 +142,15 @@ export default function Housekeeping() {
 
   if (error) return <p className="error">{error}</p>;
 
+  const isToday = date === todayIso();
   const pendingCount = items?.filter((i) => i.status === "PENDING").length ?? 0;
 
   return (
     <div>
       <h1>Housekeeping</h1>
       <p className="subtitle">
-        Arrival prep, checkouts, and interim cleans from the last few days through the next two weeks —
-        mark a task done once it's handled.
+        Arrival prep, checkouts, and interim cleans, one day at a time — mark a task done once it's
+        handled.
       </p>
 
       <section className="card row-between">
@@ -138,113 +168,114 @@ export default function Housekeeping() {
         </button>
       </section>
 
-      <section className="card">
-        {items && (
-          <p className="subtitle">
-            {items.length} task{items.length === 1 ? "" : "s"}
-            {pendingCount > 0 && ` — ${pendingCount} pending`}
-          </p>
-        )}
+      <div className="cleaner-day-nav">
+        <button className="secondary" onClick={() => setDate((d) => shiftDate(d, -1))} aria-label="Previous day">
+          <ChevronLeft size={16} />
+        </button>
+        <div className="cleaner-day-label">
+          <strong>{isToday ? "Today" : "Day"}: {formatDate(date)}</strong>
+          {!isToday && (
+            <button className="link-button" onClick={() => setDate(todayIso())}>
+              Today
+            </button>
+          )}
+        </div>
+        <button className="secondary" onClick={() => setDate((d) => shiftDate(d, 1))} aria-label="Next day">
+          <ChevronRight size={16} />
+        </button>
+      </div>
 
-        {!items ? (
+      {items && (
+        <div className="cleaner-summary">
+          <div className="cleaner-stat">
+            <strong>{items.length}</strong>
+            <span className="subtitle">tasks today</span>
+          </div>
+          <div className="cleaner-stat">
+            <strong>{pendingCount}</strong>
+            <span className="subtitle">pending</span>
+          </div>
+        </div>
+      )}
+
+      {!items ? (
+        <section className="card">
           <SkeletonRows />
-        ) : items.length === 0 ? (
-          <EmptyState
-            title="Nothing to clean right now"
-            subtitle="No tasks in the last few days or the next two weeks."
-          />
-        ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>Apartment</th>
-                <th>Task</th>
-                <th>Date</th>
-                <th>Hour</th>
-                <th>Guest</th>
-                <th>Status</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((item) => {
-                const key = taskKey(item);
-                const hourEditable = item.task_type !== "INTERIM";
+        </section>
+      ) : items.length === 0 ? (
+        <section className="card">
+          <EmptyState title="Nothing to clean today" />
+        </section>
+      ) : (
+        items.map((item) => {
+          const key = taskKey(item);
+          const note = hourNote(item);
+          const hourEditable = item.task_type !== "INTERIM";
 
-                return (
-                  <tr key={key} className={item.status === "DONE" ? "muted" : ""}>
-                    <td>{item.apartment_code}</td>
-                    <td>{TASK_LABELS[item.task_type]}</td>
-                    <td className="date-col">{item.task_date}</td>
-                    <td>
-                      {!hourEditable ? (
-                        "—"
-                      ) : editingHourKey === key ? (
-                        <div className="inline-edit-row">
-                          <input
-                            type="time"
-                            value={hourDraft}
-                            onChange={(e) => setHourDraft(e.target.value)}
-                            autoFocus
-                          />
-                          <button
-                            className="icon-button"
-                            onClick={() => saveHour(item)}
-                            disabled={savingHourKey === key}
-                            aria-label="Save"
-                          >
-                            <Check size={13} />
-                          </button>
-                          <button
-                            className="icon-button"
-                            onClick={() => setEditingHourKey(null)}
-                            aria-label="Cancel edit"
-                          >
-                            <X size={13} />
-                          </button>
-                        </div>
-                      ) : (
-                        <button className="cell-edit-trigger" onClick={() => startEditingHour(item)}>
-                          <Clock size={12} />
-                          {item.hour ?? "—"}
-                          <Pencil size={12} />
-                        </button>
-                      )}
-                    </td>
-                    <td>{item.guest_name ?? "—"}</td>
-                    <td>
-                      <span className={`pill ${item.status === "DONE" ? "pill-active" : "pill-pending"}`}>
-                        {item.status === "DONE" ? "Clean" : "Pending"}
-                      </span>
-                    </td>
-                    <td>
-                      {item.status === "PENDING" ? (
-                        <button
-                          className="link-button"
-                          onClick={() => handleMarkClean(item)}
-                          disabled={busyKey === key}
-                        >
-                          <Sparkles size={13} />
-                          Mark clean
-                        </button>
-                      ) : (
-                        <button
-                          className="link-button"
-                          onClick={() => handleMarkPending(item)}
-                          disabled={busyKey === key}
-                        >
-                          <Undo2 size={13} />
-                          Undo
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        )}
-      </section>
+          return (
+            <div key={key} className={`cleaner-card${item.status === "DONE" ? " done" : ""}`}>
+              <div className="cleaner-card-top">
+                <span className="cleaner-card-apartment">{item.apartment_code}</span>
+                <span className={`pill ${item.status === "DONE" ? "pill-active" : "pill-pending"}`}>
+                  {item.status === "DONE" ? "Clean" : "Pending"}
+                </span>
+              </div>
+              <p className="cleaner-card-detail">{TASK_LABELS[item.task_type]}</p>
+              <p className="cleaner-card-detail">Guest: {item.guest_name ?? "—"}</p>
+
+              <p className="cleaner-card-detail cleaner-card-hour">
+                {!hourEditable ? null : editingHourKey === key ? (
+                  <span className="inline-edit-row">
+                    <input
+                      type="time"
+                      value={hourDraft}
+                      onChange={(e) => setHourDraft(e.target.value)}
+                      autoFocus
+                    />
+                    <button
+                      className="icon-button"
+                      onClick={() => saveHour(item)}
+                      disabled={savingHourKey === key}
+                      aria-label="Save"
+                    >
+                      <Check size={13} />
+                    </button>
+                    <button className="icon-button" onClick={() => setEditingHourKey(null)} aria-label="Cancel edit">
+                      <X size={13} />
+                    </button>
+                  </span>
+                ) : (
+                  <button className="cell-edit-trigger" onClick={() => startEditingHour(item)}>
+                    <Clock size={12} />
+                    {note ?? "Set hour"}
+                    <Pencil size={12} />
+                  </button>
+                )}
+              </p>
+
+              {item.status === "PENDING" ? (
+                <button
+                  className="cleaner-card-button cleaner-card-button-clean"
+                  onClick={() => handleMarkClean(item)}
+                  disabled={busyKey === key}
+                >
+                  <Sparkles size={18} />
+                  {busyKey === key ? "Saving…" : "Mark clean"}
+                </button>
+              ) : (
+                <button
+                  className="cleaner-card-button cleaner-card-button-undo"
+                  onClick={() => handleMarkPending(item)}
+                  disabled={busyKey === key}
+                >
+                  <Undo2 size={16} />
+                  {busyKey === key ? "Saving…" : "Undo"}
+                </button>
+              )}
+            </div>
+          );
+        })
+      )}
 
       <section className="card">
         <p className="eyebrow">Recent activity</p>

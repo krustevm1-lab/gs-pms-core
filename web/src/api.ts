@@ -185,8 +185,9 @@ export function updateGuest(id: string, input: GuestUpdateInput): Promise<Guest>
   return request(`/guests/${id}`, { method: "PATCH", body: JSON.stringify(input) });
 }
 
-export function getHousekeeping(): Promise<CleaningTaskItem[]> {
-  return request("/housekeeping");
+export function getHousekeeping(date?: string): Promise<CleaningTaskItem[]> {
+  const query = date ? `?from_date=${date}&to_date=${date}` : "";
+  return request(`/housekeeping${query}`);
 }
 
 export function getHousekeepingActivity(): Promise<CleaningTaskItem[]> {

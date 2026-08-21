@@ -221,6 +221,13 @@ Bulgarian: **Настаняване + Зареждане** (arrival), **ЧО (Ч
 "Recent activity" section (`GET /housekeeping/activity`) reading completed tasks straight off the table,
 most recent first - the "how and when and what" visibility into what the cleaner's actually done.
 
+**Internal Housekeeping page rebuilt to match the cleaner page's day-agenda layout** (2026-08-21):
+replaced the flat table with the same `.cleaner-card`/`.cleaner-day-nav` components the public page
+already used (same CSS, reused as-is - Manager/Admin gets the sidebar/nav chrome around it, cleaners
+don't) - prev/next-day navigation with a Today jump-back, one card per task instead of one row, with the
+hour inline-editable right on the card. `getHousekeeping()` now takes an optional single date instead of
+always pulling the full two-week window.
+
 ## What's here
 
 - `src/gs_pms/domain/` — SQLAlchemy models: `Organization`, `Apartment`, `ChannelListing`, `Guest`,

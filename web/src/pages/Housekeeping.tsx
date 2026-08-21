@@ -20,6 +20,12 @@ const TASK_LABELS: Record<CleaningTaskType, string> = {
   INTERIM: "Interim clean",
 };
 
+const TASK_CARD_CLASS: Record<CleaningTaskType, string> = {
+  ARRIVAL: "cleaner-card-arrival",
+  DEPARTURE: "cleaner-card-departure",
+  INTERIM: "cleaner-card-interim",
+};
+
 function taskKey(item: Pick<CleaningTaskItem, "reservation_id" | "task_type">): string {
   return `${item.reservation_id}:${item.task_type}`;
 }
@@ -213,7 +219,10 @@ export default function Housekeeping() {
           const hourEditable = item.task_type !== "INTERIM";
 
           return (
-            <div key={key} className={`cleaner-card${item.status === "DONE" ? " done" : ""}`}>
+            <div
+              key={key}
+              className={`cleaner-card ${TASK_CARD_CLASS[item.task_type]}${item.status === "DONE" ? " done" : ""}`}
+            >
               <div className="cleaner-card-top">
                 <span className="cleaner-card-apartment">{item.apartment_code}</span>
                 <span className={`pill ${item.status === "DONE" ? "pill-active" : "pill-pending"}`}>

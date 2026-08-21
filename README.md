@@ -226,7 +226,13 @@ replaced the flat table with the same `.cleaner-card`/`.cleaner-day-nav` compone
 already used (same CSS, reused as-is - Manager/Admin gets the sidebar/nav chrome around it, cleaners
 don't) - prev/next-day navigation with a Today jump-back, one card per task instead of one row, with the
 hour inline-editable right on the card. `getHousekeeping()` now takes an optional single date instead of
-always pulling the full two-week window.
+always pulling the full two-week window. Follow-up same day: the day-nav bar, stat tiles, and task cards
+all shared the same flat surface color and didn't read as distinct components - the day-nav got a
+brand-tinted background, stat numbers picked up the brand color, and each task card now gets a colored
+left stripe by type, reusing the Dashboard's `--stat-arrivals`/`--stat-departures`/`--stat-inhouse`
+tokens (INTERIM maps to the "in house" green, since a mid-stay clean means the guest is currently
+staying - the same state that color already represents). Shared CSS, so both the internal and public
+cleaner pages picked it up together.
 
 ## What's here
 

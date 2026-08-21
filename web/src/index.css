@@ -1931,8 +1931,8 @@ a:has(> .stat-card) {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  background: var(--surface);
-  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--brand) 10%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--brand) 30%, var(--border));
   border-radius: var(--radius-md);
   padding: 10px 12px;
   margin-bottom: 16px;
@@ -1986,16 +1986,34 @@ a:has(> .stat-card) {
   display: block;
   font-family: var(--font-display);
   font-size: 26px;
-  color: var(--ink-primary);
+  color: var(--brand-strong);
 }
 
+/* Task cards get a colored left stripe by type, reusing the same
+   categorical tokens as the Dashboard's Arrivals/Departures/In-house
+   accents (--stat-arrivals/--stat-departures/--stat-inhouse) - INTERIM
+   maps to the "in house" color since a mid-stay clean means the guest is
+   currently staying, the same state that token already represents. */
 .cleaner-card {
   background: var(--surface);
   border: 1px solid var(--border);
+  border-left: 4px solid var(--gridline);
   border-radius: var(--radius-lg);
   padding: 16px 18px;
   margin-bottom: 12px;
   box-shadow: var(--shadow-resting);
+}
+
+.cleaner-card-arrival {
+  border-left-color: var(--stat-arrivals);
+}
+
+.cleaner-card-departure {
+  border-left-color: var(--stat-departures);
+}
+
+.cleaner-card-interim {
+  border-left-color: var(--stat-inhouse);
 }
 
 .cleaner-card.done {

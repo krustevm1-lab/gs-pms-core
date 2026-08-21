@@ -200,6 +200,27 @@ just this one page - the Bulgarian translation is a good-faith pass (not a fluen
 native check before it's the only thing cleaning staff ever see; the rest of the app (Manager/Admin)
 stays English by design, not a step toward broader i18n.
 
+**Housekeeping rebuilt around three per-day task types, with a day-navigable cleaner view** (2026-08-21):
+the cleaner and Manager/Admin pages moved from "one row per checkout" to a real scheduling model - a
+reservation can now produce up to three independent `CleaningTask` rows, each markable done on its own:
+`ARRIVAL` (check-in day - prep/restock before the new guest), `DEPARTURE` (check-out day - the turnover
+clean), and `INTERIM` (one mid-stay clean for a long-enough stay, computed by `housekeeping.interim_task_date`
+as `check_in + nights // 2` - never for a stay of 3 nights or fewer; this formula was picked specifically
+because it lands on day 3 for both a 4-night and a 5-night stay, matching the confirmed examples exactly).
+`CleaningTask` gained `task_type` and `task_date` columns and its unique constraint moved from
+`reservation_id` alone to `(reservation_id, task_type)`, so a same-day turnover (checkout + new arrival)
+shows as two separate, independently-completable tasks instead of colliding on one row - existing rows
+were backfilled as `DEPARTURE` tasks on migration (they all predated this feature). `Reservation` gained
+optional `check_in_time`/`check_out_time` fields - not from any booking platform, only ever known once a
+guest actually tells you (a real PATCH on `/reservations/{id}`, so it shows up wherever that reservation
+does), shown on a task as "before" (arrival) or "after" (departure) so the cleaner knows when it's
+actually safe to go in. The public cleaner page (`/housekeeping-cleaner`) now shows one day at a time
+with prev/next-day navigation and a "Днес" (Today) jump-back, instead of a flat two-week list, all in
+Bulgarian: **Настаняване + Зареждане** (arrival), **ЧО (Чек-аут)** (departure), **Междинно почистване**
+(interim). The internal Housekeeping page shows the same tasks with an inline-editable hour, plus a
+"Recent activity" section (`GET /housekeeping/activity`) reading completed tasks straight off the table,
+most recent first - the "how and when and what" visibility into what the cleaner's actually done.
+
 ## What's here
 
 - `src/gs_pms/domain/` — SQLAlchemy models: `Organization`, `Apartment`, `ChannelListing`, `Guest`,

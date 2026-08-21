@@ -52,10 +52,8 @@ def _apartment_id(client: TestClient, code: str) -> str:
     return next(a["id"] for a in apartments if a["code"] == code)
 
 
-def _create_reservation(client: TestClient, apartment_code: str, check_out_offset_days: int) -> dict:
+def _create_reservation(client: TestClient, apartment_code: str, check_in: datetime.date, check_out: datetime.date) -> dict:
     apartment_id = _apartment_id(client, apartment_code)
-    check_out = TODAY + datetime.timedelta(days=check_out_offset_days)
-    check_in = check_out - datetime.timedelta(days=3)
     return client.post(
         "/reservations",
         json={
@@ -68,20 +66,33 @@ def _create_reservation(client: TestClient, apartment_code: str, check_out_offse
     ).json()
 
 
-def test_checkout_within_window_appears_as_pending(client: TestClient):
-    reservation = _create_reservation(client, "A5", check_out_offset_days=2)
+def test_checkout_within_window_appears_as_pending_departure_task(client: TestClient):
+    reservation = _create_reservation(client, "A5", TODAY - datetime.timedelta(days=2), TODAY + datetime.timedelta(days=2))
 
     items = client.get("/housekeeping").json()
 
-    match = next(i for i in items if i["reservation_id"] == reservation["id"])
+    match = next(
+        i for i in items if i["reservation_id"] == reservation["id"] and i["task_type"] == "DEPARTURE"
+    )
     assert match["status"] == "PENDING"
     assert match["apartment_code"] == "A5"
     assert match["guest_name"] == "Housekeeping Test Guest"
     assert match["completed_at"] is None
 
 
+def test_checkin_within_window_appears_as_an_arrival_task(client: TestClient):
+    reservation = _create_reservation(client, "A5", TODAY + datetime.timedelta(days=1), TODAY + datetime.timedelta(days=3))
+
+    items = client.get("/housekeeping").json()
+
+    match = next(
+        i for i in items if i["reservation_id"] == reservation["id"] and i["task_type"] == "ARRIVAL"
+    )
+    assert match["status"] == "PENDING"
+
+
 def test_checkout_far_outside_window_does_not_appear(client: TestClient):
-    reservation = _create_reservation(client, "A5", check_out_offset_days=90)
+    reservation = _create_reservation(client, "A5", TODAY + datetime.timedelta(days=88), TODAY + datetime.timedelta(days=90))
 
     items = client.get("/housekeeping").json()
 
@@ -89,7 +100,7 @@ def test_checkout_far_outside_window_does_not_appear(client: TestClient):
 
 
 def test_explicit_date_range_overrides_default_window(client: TestClient):
-    reservation = _create_reservation(client, "A5", check_out_offset_days=90)
+    reservation = _create_reservation(client, "A5", TODAY + datetime.timedelta(days=88), TODAY + datetime.timedelta(days=90))
 
     items = client.get(
         "/housekeeping",
@@ -103,7 +114,7 @@ def test_explicit_date_range_overrides_default_window(client: TestClient):
 
 
 def test_cancelled_reservation_does_not_appear(client: TestClient):
-    reservation = _create_reservation(client, "A5", check_out_offset_days=2)
+    reservation = _create_reservation(client, "A5", TODAY - datetime.timedelta(days=2), TODAY + datetime.timedelta(days=2))
     client.post(f"/reservations/{reservation['id']}/cancel")
 
     items = client.get("/housekeeping").json()
@@ -112,10 +123,10 @@ def test_cancelled_reservation_does_not_appear(client: TestClient):
 
 
 def test_mark_clean_sets_done_status(client: TestClient):
-    reservation = _create_reservation(client, "A5", check_out_offset_days=1)
+    reservation = _create_reservation(client, "A5", TODAY - datetime.timedelta(days=2), TODAY + datetime.timedelta(days=1))
 
     response = client.post(
-        f"/housekeeping/{reservation['id']}/mark-clean", json={"notes": "Ready for next guest"}
+        f"/housekeeping/{reservation['id']}/DEPARTURE/mark-clean", json={"notes": "Ready for next guest"}
     )
 
     assert response.status_code == 200
@@ -125,36 +136,69 @@ def test_mark_clean_sets_done_status(client: TestClient):
     assert body["completed_at"] is not None
 
     items = client.get("/housekeeping").json()
-    match = next(i for i in items if i["reservation_id"] == reservation["id"])
+    match = next(i for i in items if i["reservation_id"] == reservation["id"] and i["task_type"] == "DEPARTURE")
     assert match["status"] == "DONE"
 
 
 def test_mark_clean_twice_updates_in_place(client: TestClient):
     """Second mark-clean must update the existing row, not violate the
-    unique constraint on reservation_id."""
-    reservation = _create_reservation(client, "A5", check_out_offset_days=1)
+    unique constraint on (reservation_id, task_type)."""
+    reservation = _create_reservation(client, "A5", TODAY - datetime.timedelta(days=2), TODAY + datetime.timedelta(days=1))
 
-    client.post(f"/housekeeping/{reservation['id']}/mark-clean", json={"notes": "First pass"})
-    response = client.post(f"/housekeeping/{reservation['id']}/mark-clean", json={"notes": "Redone"})
+    client.post(f"/housekeeping/{reservation['id']}/DEPARTURE/mark-clean", json={"notes": "First pass"})
+    response = client.post(f"/housekeeping/{reservation['id']}/DEPARTURE/mark-clean", json={"notes": "Redone"})
 
     assert response.status_code == 200
     assert response.json()["notes"] == "Redone"
 
 
-def test_mark_pending_reverts_a_done_task(client: TestClient):
-    reservation = _create_reservation(client, "A5", check_out_offset_days=1)
-    client.post(f"/housekeeping/{reservation['id']}/mark-clean", json={})
+def test_arrival_and_departure_are_independent_tasks(client: TestClient):
+    reservation = _create_reservation(client, "A5", TODAY - datetime.timedelta(days=2), TODAY + datetime.timedelta(days=1))
 
-    response = client.post(f"/housekeeping/{reservation['id']}/mark-pending")
+    client.post(f"/housekeeping/{reservation['id']}/DEPARTURE/mark-clean", json={})
+
+    items = client.get("/housekeeping").json()
+    arrival = next(i for i in items if i["reservation_id"] == reservation["id"] and i["task_type"] == "ARRIVAL")
+    departure = next(i for i in items if i["reservation_id"] == reservation["id"] and i["task_type"] == "DEPARTURE")
+
+    assert arrival["status"] == "PENDING"
+    assert departure["status"] == "DONE"
+
+
+def test_mark_pending_reverts_a_done_task(client: TestClient):
+    reservation = _create_reservation(client, "A5", TODAY - datetime.timedelta(days=2), TODAY + datetime.timedelta(days=1))
+    client.post(f"/housekeeping/{reservation['id']}/DEPARTURE/mark-clean", json={})
+
+    response = client.post(f"/housekeeping/{reservation['id']}/DEPARTURE/mark-pending")
 
     assert response.json()["status"] == "PENDING"
     assert response.json()["completed_at"] is None
 
 
 def test_mark_clean_404_on_missing_reservation(client: TestClient):
-    response = client.post("/housekeeping/does-not-exist/mark-clean", json={})
+    response = client.post("/housekeeping/does-not-exist/DEPARTURE/mark-clean", json={})
 
     assert response.status_code == 404
+
+
+def test_recent_activity_endpoint_returns_completed_tasks(client: TestClient):
+    reservation = _create_reservation(client, "A5", TODAY - datetime.timedelta(days=2), TODAY + datetime.timedelta(days=1))
+    client.post(f"/housekeeping/{reservation['id']}/DEPARTURE/mark-clean", json={"notes": "done"})
+
+    activity = client.get("/housekeeping/activity").json()
+
+    assert any(a["reservation_id"] == reservation["id"] for a in activity)
+
+
+def test_setting_departure_hour_shows_up_on_the_task(client: TestClient):
+    reservation = _create_reservation(client, "A5", TODAY - datetime.timedelta(days=2), TODAY + datetime.timedelta(days=1))
+
+    response = client.patch(f"/reservations/{reservation['id']}", json={"check_out_time": "11:00:00"})
+    assert response.status_code == 200
+
+    items = client.get("/housekeeping").json()
+    match = next(i for i in items if i["reservation_id"] == reservation["id"] and i["task_type"] == "DEPARTURE")
+    assert match["hour"] == "11:00:00"
 
 
 def test_manager_can_use_housekeeping(client: TestClient):

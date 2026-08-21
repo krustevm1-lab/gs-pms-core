@@ -52,10 +52,8 @@ def client():
     app.dependency_overrides.clear()
 
 
-def _create_reservation(admin: TestClient, check_out_offset_days: int) -> dict:
+def _create_reservation(admin: TestClient, check_in: datetime.date, check_out: datetime.date) -> dict:
     apartment_id = next(a["id"] for a in admin.get("/apartments").json() if a["code"] == "A5")
-    check_out = TODAY + datetime.timedelta(days=check_out_offset_days)
-    check_in = check_out - datetime.timedelta(days=3)
     return admin.post(
         "/reservations",
         json={
@@ -69,33 +67,53 @@ def _create_reservation(admin: TestClient, check_out_offset_days: int) -> dict:
 
 
 def test_cleaner_list_requires_no_login_but_needs_a_valid_token(client: TestClient):
+    today = TODAY.isoformat()
+
     # No token at all - a validation error, not a 401 (this route has no
     # session concept to reject).
-    assert client.get("/housekeeping-cleaner").status_code == 422
+    assert client.get("/housekeeping-cleaner", params={"date": today}).status_code == 422
 
     # Wrong token - same 404 as calendar_export.py uses for a bad token,
     # not a 403 that would confirm the endpoint exists to a guesser.
-    assert client.get("/housekeeping-cleaner", params={"token": "wrong"}).status_code == 404
+    assert client.get("/housekeeping-cleaner", params={"token": "wrong", "date": today}).status_code == 404
 
     # Correct token, no session cookie anywhere.
-    response = client.get("/housekeeping-cleaner", params={"token": cleaner_token()})
+    response = client.get("/housekeeping-cleaner", params={"token": cleaner_token(), "date": today})
     assert response.status_code == 200
+
+
+def test_cleaner_list_is_scoped_to_the_requested_day(client: TestClient):
+    admin = TestClient(app)
+    admin.__enter__()
+    admin.post("/auth/login", json={"username": "admin", "password": "test-password"})
+    departing = _create_reservation(admin, TODAY - datetime.timedelta(days=2), TODAY)
+    later = _create_reservation(admin, TODAY + datetime.timedelta(days=5), TODAY + datetime.timedelta(days=7))
+    admin.__exit__(None, None, None)
+
+    today_items = client.get(
+        "/housekeeping-cleaner", params={"token": cleaner_token(), "date": TODAY.isoformat()}
+    ).json()
+
+    assert any(i["reservation_id"] == departing["id"] for i in today_items)
+    assert not any(i["reservation_id"] == later["id"] for i in today_items)
 
 
 def test_cleaner_can_mark_clean_and_it_shows_up_on_the_manager_view(client: TestClient):
     admin = TestClient(app)
     admin.__enter__()
     admin.post("/auth/login", json={"username": "admin", "password": "test-password"})
-    reservation = _create_reservation(admin, 1)
+    reservation = _create_reservation(admin, TODAY - datetime.timedelta(days=2), TODAY + datetime.timedelta(days=1))
     token = cleaner_token()
 
-    response = client.post(f"/housekeeping-cleaner/{reservation['id']}/mark-clean", params={"token": token})
+    response = client.post(
+        f"/housekeeping-cleaner/{reservation['id']}/DEPARTURE/mark-clean", params={"token": token}
+    )
 
     assert response.status_code == 200
     assert response.json()["status"] == "DONE"
 
     items = admin.get("/housekeeping").json()
-    match = next(i for i in items if i["reservation_id"] == reservation["id"])
+    match = next(i for i in items if i["reservation_id"] == reservation["id"] and i["task_type"] == "DEPARTURE")
     assert match["status"] == "DONE"
 
     admin.__exit__(None, None, None)
@@ -105,11 +123,13 @@ def test_cleaner_can_undo_a_mark_clean(client: TestClient):
     admin = TestClient(app)
     admin.__enter__()
     admin.post("/auth/login", json={"username": "admin", "password": "test-password"})
-    reservation = _create_reservation(admin, 1)
+    reservation = _create_reservation(admin, TODAY - datetime.timedelta(days=2), TODAY + datetime.timedelta(days=1))
     token = cleaner_token()
-    client.post(f"/housekeeping-cleaner/{reservation['id']}/mark-clean", params={"token": token})
+    client.post(f"/housekeeping-cleaner/{reservation['id']}/DEPARTURE/mark-clean", params={"token": token})
 
-    response = client.post(f"/housekeeping-cleaner/{reservation['id']}/mark-pending", params={"token": token})
+    response = client.post(
+        f"/housekeeping-cleaner/{reservation['id']}/DEPARTURE/mark-pending", params={"token": token}
+    )
 
     assert response.status_code == 200
     assert response.json()["status"] == "PENDING"
@@ -121,11 +141,11 @@ def test_cleaner_mark_clean_with_bad_token_is_rejected(client: TestClient):
     admin = TestClient(app)
     admin.__enter__()
     admin.post("/auth/login", json={"username": "admin", "password": "test-password"})
-    reservation = _create_reservation(admin, 1)
+    reservation = _create_reservation(admin, TODAY - datetime.timedelta(days=2), TODAY + datetime.timedelta(days=1))
     admin.__exit__(None, None, None)
 
     response = client.post(
-        f"/housekeeping-cleaner/{reservation['id']}/mark-clean", params={"token": "wrong"}
+        f"/housekeeping-cleaner/{reservation['id']}/DEPARTURE/mark-clean", params={"token": "wrong"}
     )
 
     assert response.status_code == 404

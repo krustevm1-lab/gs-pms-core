@@ -52,6 +52,10 @@ export type Reservation = {
   external_reservation_id: string | null;
   check_in: string;
   check_out: string;
+  // Manually entered once someone actually tells you the time - null until
+  // then, never derived from a booking platform (which only gives a date).
+  check_in_time: string | null;
+  check_out_time: string | null;
   status: ReservationStatus;
   negotiated_by: string | null;
   guest_name: string | null;
@@ -219,12 +223,16 @@ export type GuestUpdateInput = {
 
 export type CleaningStatus = "PENDING" | "DONE";
 
-export type HousekeepingItem = {
+export type CleaningTaskType = "ARRIVAL" | "DEPARTURE" | "INTERIM";
+
+export type CleaningTaskItem = {
   reservation_id: string;
+  task_type: CleaningTaskType;
   apartment_id: string;
   apartment_code: string;
-  check_out: string;
+  task_date: string;
   guest_name: string | null;
+  hour: string | null;
   status: CleaningStatus;
   notes: string | null;
   completed_at: string | null;

@@ -29,6 +29,8 @@ def reservation_to_out(reservation: Reservation) -> ReservationOut:
         external_reservation_id=reservation.external_reservation_id,
         check_in=reservation.check_in,
         check_out=reservation.check_out,
+        check_in_time=reservation.check_in_time,
+        check_out_time=reservation.check_out_time,
         status=reservation.status,
         negotiated_by=reservation.negotiated_by,
         guest_name=reservation.guest.full_name if reservation.guest else None,
@@ -203,6 +205,33 @@ def update_reservation_endpoint(
                 ),
                 before_state=f"breakfast={before_breakfast if before_breakfast is not None else '—'}",
                 after_state=f"breakfast={reservation.breakfast if reservation.breakfast is not None else '—'}",
+                actor=current_user.display_name,
+            )
+
+    if "check_in_time" in fields_set or "check_out_time" in fields_set:
+        before_in, before_out = reservation.check_in_time, reservation.check_out_time
+        if "check_in_time" in fields_set:
+            reservation.check_in_time = payload.check_in_time
+        if "check_out_time" in fields_set:
+            reservation.check_out_time = payload.check_out_time
+
+        if before_in != reservation.check_in_time or before_out != reservation.check_out_time:
+            record_audit_event(
+                session,
+                action=AuditAction.RESERVATION_UPDATED,
+                entity_type="Reservation",
+                entity_id=reservation.id,
+                summary=(
+                    f"Updated arrival/departure time on {reservation.channel.value} reservation for "
+                    f"{reservation.apartment.code} ({reservation.check_in} -> {reservation.check_out})."
+                ),
+                before_state=(
+                    f"check_in_time={before_in or '—'}, check_out_time={before_out or '—'}"
+                ),
+                after_state=(
+                    f"check_in_time={reservation.check_in_time or '—'}, "
+                    f"check_out_time={reservation.check_out_time or '—'}"
+                ),
                 actor=current_user.display_name,
             )
 

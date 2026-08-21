@@ -68,6 +68,12 @@ class CleaningStatus(str, enum.Enum):
     DONE = "DONE"
 
 
+class CleaningTaskType(str, enum.Enum):
+    ARRIVAL = "ARRIVAL"
+    DEPARTURE = "DEPARTURE"
+    INTERIM = "INTERIM"
+
+
 class BookingRequestStatus(str, enum.Enum):
     PENDING = "PENDING"
     APPROVED = "APPROVED"

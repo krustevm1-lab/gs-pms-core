@@ -1,22 +1,45 @@
-import { Copy, Sparkles, Undo2 } from "lucide-react";
+import { Check, Clock, Copy, Pencil, Sparkles, Undo2, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { getHousekeeping, getHousekeepingCleanerLink, markClean, markPending } from "../api";
+import {
+  getHousekeeping,
+  getHousekeepingActivity,
+  getHousekeepingCleanerLink,
+  markClean,
+  markPending,
+  updateReservationCheckInTime,
+  updateReservationCheckOutTime,
+} from "../api";
 import { EmptyState } from "../EmptyState";
 import { SkeletonRows } from "../Skeleton";
 import { useToast } from "../toast";
-import type { HousekeepingItem } from "../types";
+import type { CleaningTaskItem, CleaningTaskType } from "../types";
+
+const TASK_LABELS: Record<CleaningTaskType, string> = {
+  ARRIVAL: "Arrival",
+  DEPARTURE: "Departure",
+  INTERIM: "Interim clean",
+};
+
+function taskKey(item: Pick<CleaningTaskItem, "reservation_id" | "task_type">): string {
+  return `${item.reservation_id}:${item.task_type}`;
+}
 
 export default function Housekeeping() {
   const showToast = useToast();
-  const [items, setItems] = useState<HousekeepingItem[] | null>(null);
+  const [items, setItems] = useState<CleaningTaskItem[] | null>(null);
+  const [activity, setActivity] = useState<CleaningTaskItem[] | null>(null);
   const [error, setError] = useState("");
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
   const [copyingLink, setCopyingLink] = useState(false);
+  const [editingHourKey, setEditingHourKey] = useState<string | null>(null);
+  const [hourDraft, setHourDraft] = useState("");
+  const [savingHourKey, setSavingHourKey] = useState<string | null>(null);
 
   function refresh() {
     getHousekeeping()
       .then(setItems)
       .catch((err) => setError(err instanceof Error ? err.message : "Failed to load housekeeping."));
+    getHousekeepingActivity().then(setActivity);
   }
 
   useEffect(refresh, []);
@@ -35,29 +58,56 @@ export default function Housekeeping() {
     }
   }
 
-  async function handleMarkClean(reservationId: string) {
-    setBusyId(reservationId);
+  async function handleMarkClean(item: CleaningTaskItem) {
+    const key = taskKey(item);
+    setBusyKey(key);
     try {
-      const updated = await markClean(reservationId, null);
-      setItems((prev) => (prev ? prev.map((i) => (i.reservation_id === updated.reservation_id ? updated : i)) : prev));
+      await markClean(item.reservation_id, item.task_type, null);
       showToast("Marked clean.");
+      refresh();
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Could not update.", "error");
     } finally {
-      setBusyId(null);
+      setBusyKey(null);
     }
   }
 
-  async function handleMarkPending(reservationId: string) {
-    setBusyId(reservationId);
+  async function handleMarkPending(item: CleaningTaskItem) {
+    const key = taskKey(item);
+    setBusyKey(key);
     try {
-      const updated = await markPending(reservationId);
-      setItems((prev) => (prev ? prev.map((i) => (i.reservation_id === updated.reservation_id ? updated : i)) : prev));
+      await markPending(item.reservation_id, item.task_type);
       showToast("Reverted to pending.");
+      refresh();
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Could not update.", "error");
     } finally {
-      setBusyId(null);
+      setBusyKey(null);
+    }
+  }
+
+  function startEditingHour(item: CleaningTaskItem) {
+    setEditingHourKey(taskKey(item));
+    setHourDraft(item.hour ?? "");
+  }
+
+  async function saveHour(item: CleaningTaskItem) {
+    const key = taskKey(item);
+    setSavingHourKey(key);
+    try {
+      const time = hourDraft || null;
+      if (item.task_type === "ARRIVAL") {
+        await updateReservationCheckInTime(item.reservation_id, time);
+      } else if (item.task_type === "DEPARTURE") {
+        await updateReservationCheckOutTime(item.reservation_id, time);
+      }
+      setEditingHourKey(null);
+      showToast("Time saved.");
+      refresh();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Could not save.", "error");
+    } finally {
+      setSavingHourKey(null);
     }
   }
 
@@ -69,8 +119,8 @@ export default function Housekeeping() {
     <div>
       <h1>Housekeeping</h1>
       <p className="subtitle">
-        Checkouts from the last few days through the next two weeks — mark an apartment clean once
-        it's ready for the next guest.
+        Arrival prep, checkouts, and interim cleans from the last few days through the next two weeks —
+        mark a task done once it's handled.
       </p>
 
       <section className="card row-between">
@@ -91,7 +141,7 @@ export default function Housekeeping() {
       <section className="card">
         {items && (
           <p className="subtitle">
-            {items.length} checkout{items.length === 1 ? "" : "s"}
+            {items.length} task{items.length === 1 ? "" : "s"}
             {pendingCount > 0 && ` — ${pendingCount} pending`}
           </p>
         )}
@@ -101,51 +151,123 @@ export default function Housekeeping() {
         ) : items.length === 0 ? (
           <EmptyState
             title="Nothing to clean right now"
-            subtitle="No checkouts in the last few days or the next two weeks."
+            subtitle="No tasks in the last few days or the next two weeks."
           />
         ) : (
           <table>
             <thead>
               <tr>
                 <th>Apartment</th>
-                <th>Checkout</th>
+                <th>Task</th>
+                <th>Date</th>
+                <th>Hour</th>
                 <th>Guest</th>
                 <th>Status</th>
                 <th></th>
               </tr>
             </thead>
             <tbody>
-              {items.map((item) => (
-                <tr key={item.reservation_id} className={item.status === "DONE" ? "muted" : ""}>
+              {items.map((item) => {
+                const key = taskKey(item);
+                const hourEditable = item.task_type !== "INTERIM";
+
+                return (
+                  <tr key={key} className={item.status === "DONE" ? "muted" : ""}>
+                    <td>{item.apartment_code}</td>
+                    <td>{TASK_LABELS[item.task_type]}</td>
+                    <td className="date-col">{item.task_date}</td>
+                    <td>
+                      {!hourEditable ? (
+                        "—"
+                      ) : editingHourKey === key ? (
+                        <div className="inline-edit-row">
+                          <input
+                            type="time"
+                            value={hourDraft}
+                            onChange={(e) => setHourDraft(e.target.value)}
+                            autoFocus
+                          />
+                          <button
+                            className="icon-button"
+                            onClick={() => saveHour(item)}
+                            disabled={savingHourKey === key}
+                            aria-label="Save"
+                          >
+                            <Check size={13} />
+                          </button>
+                          <button
+                            className="icon-button"
+                            onClick={() => setEditingHourKey(null)}
+                            aria-label="Cancel edit"
+                          >
+                            <X size={13} />
+                          </button>
+                        </div>
+                      ) : (
+                        <button className="cell-edit-trigger" onClick={() => startEditingHour(item)}>
+                          <Clock size={12} />
+                          {item.hour ?? "—"}
+                          <Pencil size={12} />
+                        </button>
+                      )}
+                    </td>
+                    <td>{item.guest_name ?? "—"}</td>
+                    <td>
+                      <span className={`pill ${item.status === "DONE" ? "pill-active" : "pill-pending"}`}>
+                        {item.status === "DONE" ? "Clean" : "Pending"}
+                      </span>
+                    </td>
+                    <td>
+                      {item.status === "PENDING" ? (
+                        <button
+                          className="link-button"
+                          onClick={() => handleMarkClean(item)}
+                          disabled={busyKey === key}
+                        >
+                          <Sparkles size={13} />
+                          Mark clean
+                        </button>
+                      ) : (
+                        <button
+                          className="link-button"
+                          onClick={() => handleMarkPending(item)}
+                          disabled={busyKey === key}
+                        >
+                          <Undo2 size={13} />
+                          Undo
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+      </section>
+
+      <section className="card">
+        <p className="eyebrow">Recent activity</p>
+        <h2>What the cleaner did</h2>
+        {!activity ? (
+          <SkeletonRows count={3} />
+        ) : activity.length === 0 ? (
+          <EmptyState title="Nothing marked clean yet" />
+        ) : (
+          <table>
+            <thead>
+              <tr>
+                <th>Apartment</th>
+                <th>Task</th>
+                <th>Completed at</th>
+              </tr>
+            </thead>
+            <tbody>
+              {activity.map((item) => (
+                <tr key={`${taskKey(item)}:activity`}>
                   <td>{item.apartment_code}</td>
-                  <td className="date-col">{item.check_out}</td>
-                  <td>{item.guest_name ?? "—"}</td>
-                  <td>
-                    <span className={`pill ${item.status === "DONE" ? "pill-active" : "pill-pending"}`}>
-                      {item.status === "DONE" ? "Clean" : "Pending"}
-                    </span>
-                  </td>
-                  <td>
-                    {item.status === "PENDING" ? (
-                      <button
-                        className="link-button"
-                        onClick={() => handleMarkClean(item.reservation_id)}
-                        disabled={busyId === item.reservation_id}
-                      >
-                        <Sparkles size={13} />
-                        Mark clean
-                      </button>
-                    ) : (
-                      <button
-                        className="link-button"
-                        onClick={() => handleMarkPending(item.reservation_id)}
-                        disabled={busyId === item.reservation_id}
-                      >
-                        <Undo2 size={13} />
-                        Undo
-                      </button>
-                    )}
-                  </td>
+                  <td>{TASK_LABELS[item.task_type]}</td>
+                  <td className="date-col">{item.completed_at ? new Date(item.completed_at).toLocaleString() : "—"}</td>
                 </tr>
               ))}
             </tbody>

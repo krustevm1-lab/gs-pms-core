@@ -8,6 +8,7 @@ from gs_pms.domain.enums import (
     BookingRequestStatus,
     Channel,
     CleaningStatus,
+    CleaningTaskType,
     ImportItemStatus,
     OwnershipModel,
     ReservationStatus,
@@ -93,6 +94,8 @@ class ReservationOut(BaseModel):
     external_reservation_id: str | None
     check_in: datetime.date
     check_out: datetime.date
+    check_in_time: datetime.time | None
+    check_out_time: datetime.time | None
     status: ReservationStatus
     negotiated_by: str | None
     guest_name: str | None
@@ -127,6 +130,10 @@ class ReservationUpdateIn(BaseModel):
     paid: bool | None = None
     amount_paid: decimal.Decimal | None = None
     breakfast: decimal.Decimal | None = None
+    # Manually entered once someone actually tells you the time (see
+    # Reservation.check_in_time's docstring) - not from a booking platform.
+    check_in_time: datetime.time | None = None
+    check_out_time: datetime.time | None = None
 
 
 class ReservationConflictOut(BaseModel):
@@ -195,12 +202,14 @@ class SyncRunOut(BaseModel):
     finished_at: datetime.datetime
 
 
-class HousekeepingItemOut(BaseModel):
+class CleaningTaskItemOut(BaseModel):
     reservation_id: str
+    task_type: CleaningTaskType
     apartment_id: str
     apartment_code: str
-    check_out: datetime.date
+    task_date: datetime.date
     guest_name: str | None
+    hour: datetime.time | None
     status: CleaningStatus
     notes: str | None
     completed_at: datetime.datetime | None

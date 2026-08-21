@@ -7,6 +7,7 @@ from gs_pms.availability import create_reservation
 from gs_pms.domain.enums import (
     AuditAction,
     CleaningStatus,
+    CleaningTaskType,
     Channel,
     SyncJobType,
     SyncRunStatus,
@@ -106,7 +107,14 @@ def test_pending_housekeeping_count_excludes_done_and_out_of_window(seeded_sessi
         seeded_session, apartment_id=c22.id, channel=Channel.DIRECT,
         check_in=today - datetime.timedelta(days=5), check_out=today - datetime.timedelta(days=1),
     )
-    seeded_session.add(CleaningTask(reservation_id=done.id, status=CleaningStatus.DONE))
+    seeded_session.add(
+        CleaningTask(
+            reservation_id=done.id,
+            task_type=CleaningTaskType.DEPARTURE,
+            task_date=done.check_out,
+            status=CleaningStatus.DONE,
+        )
+    )
     create_reservation(  # checkout far outside the lookahead window
         seeded_session, apartment_id=c26.id, channel=Channel.DIRECT,
         check_in=today + datetime.timedelta(days=40), check_out=today + datetime.timedelta(days=42),

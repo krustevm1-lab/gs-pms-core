@@ -7,12 +7,13 @@ import type {
   ChannelListing,
   ChannelListingCreateInput,
   ChannelListingUpdateInput,
+  CleaningTaskItem,
+  CleaningTaskType,
   DashboardSummary,
   FeedSyncResult,
   GmailSyncResult,
   Guest,
   GuestUpdateInput,
-  HousekeepingItem,
   OversightSummary,
   OwnerLedgerGroup,
   Reservation,
@@ -184,41 +185,72 @@ export function updateGuest(id: string, input: GuestUpdateInput): Promise<Guest>
   return request(`/guests/${id}`, { method: "PATCH", body: JSON.stringify(input) });
 }
 
-export function getHousekeeping(): Promise<HousekeepingItem[]> {
+export function getHousekeeping(): Promise<CleaningTaskItem[]> {
   return request("/housekeeping");
 }
 
-export function markClean(reservationId: string, notes: string | null): Promise<HousekeepingItem> {
-  return request(`/housekeeping/${reservationId}/mark-clean`, {
+export function getHousekeepingActivity(): Promise<CleaningTaskItem[]> {
+  return request("/housekeeping/activity");
+}
+
+export function markClean(
+  reservationId: string,
+  taskType: CleaningTaskType,
+  notes: string | null,
+): Promise<CleaningTaskItem> {
+  return request(`/housekeeping/${reservationId}/${taskType}/mark-clean`, {
     method: "POST",
     body: JSON.stringify({ notes }),
   });
 }
 
-export function markPending(reservationId: string): Promise<HousekeepingItem> {
-  return request(`/housekeeping/${reservationId}/mark-pending`, { method: "POST" });
+export function markPending(reservationId: string, taskType: CleaningTaskType): Promise<CleaningTaskItem> {
+  return request(`/housekeeping/${reservationId}/${taskType}/mark-pending`, { method: "POST" });
 }
 
 export function getHousekeepingCleanerLink(): Promise<{ token: string }> {
   return request("/housekeeping/cleaner-link");
 }
 
-// Public, token-gated - no session cookie needed, matches how a cleaner
-// actually reaches this (a bookmarked link, not a login).
-export function getCleanerHousekeeping(token: string): Promise<HousekeepingItem[]> {
-  return request(`/housekeeping-cleaner?token=${encodeURIComponent(token)}`);
+export function updateReservationCheckInTime(id: string, time: string | null): Promise<Reservation> {
+  return request(`/reservations/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify({ check_in_time: time }),
+  });
 }
 
-export function markCleanerClean(reservationId: string, token: string): Promise<HousekeepingItem> {
+export function updateReservationCheckOutTime(id: string, time: string | null): Promise<Reservation> {
+  return request(`/reservations/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify({ check_out_time: time }),
+  });
+}
+
+// Public, token-gated - no session cookie needed, matches how a cleaner
+// actually reaches this (a bookmarked link, not a login). Scoped to one
+// day at a time, matching the cleaner page's prev/next-day navigation.
+export function getCleanerHousekeeping(token: string, date: string): Promise<CleaningTaskItem[]> {
+  return request(`/housekeeping-cleaner?token=${encodeURIComponent(token)}&date=${date}`);
+}
+
+export function markCleanerClean(
+  reservationId: string,
+  taskType: CleaningTaskType,
+  token: string,
+): Promise<CleaningTaskItem> {
   return request(
-    `/housekeeping-cleaner/${reservationId}/mark-clean?token=${encodeURIComponent(token)}`,
+    `/housekeeping-cleaner/${reservationId}/${taskType}/mark-clean?token=${encodeURIComponent(token)}`,
     { method: "POST" },
   );
 }
 
-export function markCleanerPending(reservationId: string, token: string): Promise<HousekeepingItem> {
+export function markCleanerPending(
+  reservationId: string,
+  taskType: CleaningTaskType,
+  token: string,
+): Promise<CleaningTaskItem> {
   return request(
-    `/housekeeping-cleaner/${reservationId}/mark-pending?token=${encodeURIComponent(token)}`,
+    `/housekeeping-cleaner/${reservationId}/${taskType}/mark-pending?token=${encodeURIComponent(token)}`,
     { method: "POST" },
   );
 }

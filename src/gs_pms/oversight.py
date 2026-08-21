@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 from gs_pms.audit import list_recent_audit_entries
 from gs_pms.domain.enums import (
     CleaningStatus,
+    CleaningTaskType,
     ImportItemStatus,
     ReservationStatus,
     SyncJobType,
@@ -118,10 +119,15 @@ def build_oversight_summary(
         select(Reservation).where(Reservation.status == ReservationStatus.ACTIVE)
     ).scalars().all()
 
+    # Specifically the checkout/departure task - an arrival-prep or
+    # mid-stay clean being done doesn't mean the post-checkout turnover is.
     done_reservation_ids = {
         task.reservation_id
         for task in session.execute(
-            select(CleaningTask).where(CleaningTask.status == CleaningStatus.DONE)
+            select(CleaningTask).where(
+                CleaningTask.status == CleaningStatus.DONE,
+                CleaningTask.task_type == CleaningTaskType.DEPARTURE,
+            )
         ).scalars()
     }
     today = now.date()

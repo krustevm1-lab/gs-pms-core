@@ -27,6 +27,7 @@ from gs_pms.domain.enums import (
     BookingRequestStatus,
     Channel,
     CleaningStatus,
+    CleaningTaskType,
     ImportItemStatus,
     OwnershipModel,
     ReservationStatus,
@@ -153,6 +154,13 @@ class Reservation(Base):
 
     check_in: Mapped[datetime.date] = mapped_column()
     check_out: Mapped[datetime.date] = mapped_column()
+
+    # Manually entered once someone actually tells you (a guest calling to
+    # say they'll leave at 11, say) - not from a booking platform, which
+    # only ever gives a date. Used by housekeeping.py to tell the cleaner
+    # when it's actually safe to go in, not just which day.
+    check_in_time: Mapped[datetime.time | None] = mapped_column(nullable=True)
+    check_out_time: Mapped[datetime.time | None] = mapped_column(nullable=True)
 
     status: Mapped[ReservationStatus] = mapped_column(
         Enum(ReservationStatus), default=ReservationStatus.ACTIVE
@@ -390,22 +398,33 @@ class SyncRun(Base):
 
 
 class CleaningTask(Base):
-    """Deliberately lazy: no row exists until a checkout is actually marked
+    """Deliberately lazy: no row exists until a task is actually marked
     clean. The housekeeping list itself is computed on the fly from active
     reservations in a date window (see housekeeping.py), treating "no row"
     as PENDING - so this doesn't need retroactively backfilling one row per
-    already-existing reservation (38 of them, most from before this feature
-    existed and already long since actually cleaned in real life) the way a
-    "create a task for every reservation" design would have.
+    already-existing reservation the way a "create a task for every
+    reservation" design would have.
+
+    One reservation can now produce up to three separate tasks - arrival
+    prep (check-in day), the post-checkout clean (check-out day), and one
+    mid-stay clean for a long-enough stay (see housekeeping.py's interim-day
+    formula) - each independently markable done, hence task_type joining
+    reservation_id in the unique constraint instead of reservation_id alone.
+    task_date is stored (not just re-derived from the reservation) so a
+    completed task keeps its original due date even if the reservation's
+    dates are edited afterward, and so the "recent activity" feed can query
+    this table directly without recomputing the three rules.
     """
 
     __tablename__ = "cleaning_tasks"
     __table_args__ = (
-        UniqueConstraint("reservation_id", name="uq_cleaning_task_reservation"),
+        UniqueConstraint("reservation_id", "task_type", name="uq_cleaning_task_reservation_type"),
     )
 
     id: Mapped[str] = mapped_column(String, primary_key=True, default=_uuid)
     reservation_id: Mapped[str] = mapped_column(ForeignKey("reservations.id"))
+    task_type: Mapped[CleaningTaskType] = mapped_column(Enum(CleaningTaskType))
+    task_date: Mapped[datetime.date] = mapped_column()
 
     status: Mapped[CleaningStatus] = mapped_column(Enum(CleaningStatus), default=CleaningStatus.PENDING)
     notes: Mapped[str | None] = mapped_column(String, nullable=True)

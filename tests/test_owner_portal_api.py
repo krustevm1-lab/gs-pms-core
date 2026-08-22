@@ -203,3 +203,65 @@ def test_setting_credentials_writes_an_audit_entry(env):
     entry = next(e for e in entries if e["entity_type"] == "Owner" and "portal login" in e["summary"])
     assert "Created" in entry["summary"]
     assert entry["actor"] == "Admin"
+
+
+def test_list_owner_accounts_reports_apartment_count(env):
+    admin, new_client, _ = env
+    apartments = admin.get("/apartments").json()
+    a5_id = next(a["id"] for a in apartments if a["code"] == "A5")
+    admin.patch(f"/apartments/{a5_id}", json={"owner_name": "Counted Owner"})
+
+    accounts = admin.get("/owner-accounts").json()
+    match = next(a for a in accounts if a["name"] == "Counted Owner")
+
+    assert match["apartment_count"] == 1
+
+
+def test_deleting_an_unused_owner_succeeds(env):
+    admin, new_client, _ = env
+    owner_id = _owner_id(admin, "Unused Owner")
+    # _owner_id assigns the owner to an apartment to create it - clear that
+    # link again so the owner row is genuinely orphaned, matching the real
+    # "leftover typo'd duplicate" scenario this endpoint exists for.
+    apartments = admin.get("/apartments").json()
+    linked = next(a for a in apartments if a.get("owner") and a["owner"]["id"] == owner_id)
+    admin.patch(f"/apartments/{linked['id']}", json={"owner_name": ""})
+
+    response = admin.delete(f"/owner-accounts/{owner_id}")
+
+    assert response.status_code == 204
+    accounts = admin.get("/owner-accounts").json()
+    assert not any(a["id"] == owner_id for a in accounts)
+
+
+def test_deleting_an_owner_with_apartments_is_refused(env):
+    admin, new_client, _ = env
+    apartments = admin.get("/apartments").json()
+    a5_id = next(a["id"] for a in apartments if a["code"] == "A5")
+    admin.patch(f"/apartments/{a5_id}", json={"owner_name": "In Use Owner"})
+    owner_id = _owner_id(admin, "In Use Owner")
+
+    response = admin.delete(f"/owner-accounts/{owner_id}")
+
+    assert response.status_code == 409
+    accounts = admin.get("/owner-accounts").json()
+    assert any(a["id"] == owner_id for a in accounts)
+
+
+def test_deleting_unknown_owner_404s(env):
+    admin, new_client, _ = env
+
+    response = admin.delete("/owner-accounts/does-not-exist")
+
+    assert response.status_code == 404
+
+
+def test_deleting_owner_requires_admin(env):
+    admin, new_client, _ = env
+    owner_id = _owner_id(admin, "Some Owner")
+    manager = new_client()
+    manager.post("/auth/login", json={"username": "manager", "password": "test-password"})
+
+    response = manager.delete(f"/owner-accounts/{owner_id}")
+
+    assert response.status_code == 403

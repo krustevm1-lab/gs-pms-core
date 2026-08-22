@@ -54,6 +54,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new ApiError(response.status, body?.detail ?? body);
   }
 
+  // 204 No Content (e.g. a DELETE) has no body to parse.
+  if (response.status === 204) {
+    return undefined as T;
+  }
+
   return response.json() as Promise<T>;
 }
 
@@ -353,6 +358,13 @@ export function setOwnerCredentials(
 
 export function updateOwnerAccountActive(ownerId: string, active: boolean): Promise<OwnerAccount> {
   return request(`/owner-accounts/${ownerId}`, { method: "PATCH", body: JSON.stringify({ active }) });
+}
+
+// Only succeeds for an owner with zero apartments assigned (see the
+// endpoint's own docstring) - for tidying up a mistyped duplicate, not for
+// removing a real owner still in use.
+export function deleteOwnerAccount(ownerId: string): Promise<void> {
+  return request(`/owner-accounts/${ownerId}`, { method: "DELETE" });
 }
 
 // The owner portal itself - a completely separate session/cookie from the

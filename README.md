@@ -252,6 +252,14 @@ month to match the owner's own real spreadsheet format (guest, nights, price, co
 breakfast, 60/40 split, and a "Банка" column that's just the 60% figure again, matching their existing
 habit) - no reconciliation/difference tracking and no expenses, both deliberately out of scope for now.
 
+**Delete unused owner accounts** (2026-08-22): triggered by a real production data bug - a homoglyph
+duplicate (Latin "A" vs Cyrillic "А" in an owner name) had split one real owner into two `Owner` rows,
+and after merging the apartments back onto the correct row, the old one was left orphaned with zero
+apartments. `OwnerAccountOut` gained `apartment_count`, and `DELETE /owner-accounts/{owner_id}` refuses
+with 409 if that count is still above zero - deleting an in-use owner would silently orphan real ledger
+data, so this is only ever for genuine leftover duplicates. The Owners page shows a Delete button next to
+an account only when its apartment count is zero.
+
 ## What's here
 
 - `src/gs_pms/domain/` — SQLAlchemy models: `Organization`, `Apartment`, `ChannelListing`, `Guest`,

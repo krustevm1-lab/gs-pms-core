@@ -40,6 +40,7 @@ class OwnerAccountOut(BaseModel):
     username: str | None
     has_account: bool
     active: bool
+    apartment_count: int
 
 
 class SetOwnerCredentialsIn(BaseModel):

@@ -1,6 +1,7 @@
-import { Check, ChevronRight, KeyRound, Pencil, Search, X } from "lucide-react";
+import { Check, ChevronRight, KeyRound, Pencil, Search, Trash2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
+  deleteOwnerAccount,
   getOwnerAccounts,
   getOwnerLedger,
   getSession,
@@ -82,6 +83,16 @@ export default function Owners() {
       showToast(account.active ? "Owner login deactivated." : "Owner login activated.");
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Could not update.", "error");
+    }
+  }
+
+  async function handleDeleteAccount(account: OwnerAccount) {
+    try {
+      await deleteOwnerAccount(account.id);
+      refreshAccounts();
+      showToast(`Removed unused owner record "${account.name}".`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Could not delete.", "error");
     }
   }
 
@@ -217,6 +228,16 @@ export default function Owners() {
                       {account.has_account && (
                         <button className="link-button" onClick={() => toggleAccountActive(account)}>
                           {account.active ? "Deactivate" : "Activate"}
+                        </button>
+                      )}
+                      {account.apartment_count === 0 && (
+                        <button
+                          className="link-button"
+                          onClick={() => handleDeleteAccount(account)}
+                          title="No apartments assigned - safe to remove"
+                        >
+                          <Trash2 size={13} />
+                          Delete
                         </button>
                       )}
                     </td>

@@ -351,6 +351,7 @@ export type OwnerAccount = {
   username: string | null;
   has_account: boolean;
   active: boolean;
+  apartment_count: number;
 };
 
 export type OwnerPortalInfo = {

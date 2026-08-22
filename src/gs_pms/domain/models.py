@@ -74,12 +74,24 @@ class Owner(Base):
     than required: not every apartment necessarily has one assigned yet, and
     the owner ledger should still work (grouped as "Unassigned") in the
     meantime rather than hiding those apartments' bookings. G2/G6 share one
-    Owner row, same as they already share one SharedInventoryGroup."""
+    Owner row, same as they already share one SharedInventoryGroup - so one
+    login covers both.
+
+    username/password_hash/active are for the owner's own read-only portal
+    (owner_auth.py) - a real login, deliberately isolated from the staff
+    User/UserRole system (its own session cookie, its own auth module) so
+    an owner session can never be mistaken for staff access or vice versa.
+    Both nullable: most Owner rows won't have a login set up (Admin creates
+    one manually per owner, there's no self-registration)."""
 
     __tablename__ = "owners"
 
     id: Mapped[str] = mapped_column(String, primary_key=True, default=_uuid)
     name: Mapped[str] = mapped_column(String, unique=True)
+
+    username: Mapped[str | None] = mapped_column(String, unique=True, nullable=True)
+    password_hash: Mapped[str | None] = mapped_column(String, nullable=True)
+    active: Mapped[bool] = mapped_column(default=True)
 
     apartments: Mapped[list["Apartment"]] = relationship(back_populates="owner")
 

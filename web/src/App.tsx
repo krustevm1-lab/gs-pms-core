@@ -37,6 +37,8 @@ import HousekeepingCleaner from "./pages/HousekeepingCleaner";
 import KammReview from "./pages/KammReview";
 import Login from "./pages/Login";
 import Oversight from "./pages/Oversight";
+import OwnerLogin from "./pages/OwnerLogin";
+import OwnerPortal from "./pages/OwnerPortal";
 import Owners from "./pages/Owners";
 import Reservations from "./pages/Reservations";
 import SharedQueue from "./pages/SharedQueue";
@@ -54,6 +56,10 @@ export default function App() {
       {/* Public, token-gated (not a login) - cleaning staff open a
           bookmarked link, see housekeeping_cleaner.py's docstring. */}
       <Route path="/housekeeping-cleaner" element={<HousekeepingCleaner />} />
+      {/* Public - the owner portal's own login (a real account, but a
+          completely separate session from staff - see owner_auth.py). */}
+      <Route path="/owner-login" element={<OwnerLogin />} />
+      <Route path="/owner" element={<OwnerPortal />} />
       <Route path="/*" element={<AuthenticatedApp />} />
     </Routes>
   );

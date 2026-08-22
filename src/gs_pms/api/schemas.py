@@ -34,6 +34,23 @@ class OwnerOut(BaseModel):
     name: str
 
 
+class OwnerAccountOut(BaseModel):
+    id: str
+    name: str
+    username: str | None
+    has_account: bool
+    active: bool
+
+
+class SetOwnerCredentialsIn(BaseModel):
+    username: str
+    password: str
+
+
+class OwnerAccountUpdateIn(BaseModel):
+    active: bool
+
+
 class ApartmentOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

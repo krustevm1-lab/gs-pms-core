@@ -96,6 +96,21 @@ def test_shared_apartments_get_separate_sections_with_the_same_owner(seeded_sess
     assert len(g6_group.rows) == 1
 
 
+def test_owner_id_filter_scopes_to_only_that_owners_apartments(seeded_session):
+    a5 = _apartment(seeded_session, "A5")
+    a2 = _apartment(seeded_session, "A2")
+    owner_a = get_or_create_owner(seeded_session, "Owner A")
+    owner_b = get_or_create_owner(seeded_session, "Owner B")
+    a5.owner_id = owner_a.id
+    a2.owner_id = owner_b.id
+    seeded_session.commit()
+
+    groups = build_owner_ledger(seeded_session, owner_id=owner_a.id)
+
+    codes = {g.apartment_code for g in groups}
+    assert codes == {"A5"}
+
+
 def test_ledger_excludes_cancelled_reservations(seeded_session):
     a5 = _apartment(seeded_session, "A5")
 

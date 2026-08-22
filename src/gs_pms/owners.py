@@ -76,16 +76,22 @@ def build_owner_ledger(
     *,
     from_date: datetime.date | None = None,
     to_date: datetime.date | None = None,
+    owner_id: str | None = None,
 ) -> list[ApartmentLedgerGroup]:
     """One section per apartment (every apartment, in code order - an
     apartment with nothing booked in range still gets an empty section
     rather than vanishing from the register), one row per active
     reservation inside. Filters by check_in date when a range is given,
     matching how you'd pull "this month's" register in the old spreadsheet.
+    owner_id further restricts to just that owner's apartments - used by
+    the owner portal (owner_portal.py), where showing every apartment would
+    leak other owners' data.
     """
-    apartments = session.execute(
-        select(Apartment).options(selectinload(Apartment.owner)).order_by(Apartment.code)
-    ).scalars().all()
+    apartments_stmt = select(Apartment).options(selectinload(Apartment.owner)).order_by(Apartment.code)
+    if owner_id is not None:
+        apartments_stmt = apartments_stmt.where(Apartment.owner_id == owner_id)
+
+    apartments = session.execute(apartments_stmt).scalars().all()
 
     stmt = (
         select(Reservation)

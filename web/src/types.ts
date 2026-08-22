@@ -344,3 +344,21 @@ export type OwnerLedgerGroup = {
   owner_name: string;
   rows: OwnerLedgerRow[];
 };
+
+export type OwnerAccount = {
+  id: string;
+  name: string;
+  username: string | null;
+  has_account: boolean;
+  active: boolean;
+};
+
+export type OwnerPortalInfo = {
+  id: string;
+  name: string;
+};
+
+export type OwnerSessionResult = {
+  authenticated: boolean;
+  owner: OwnerPortalInfo | null;
+};

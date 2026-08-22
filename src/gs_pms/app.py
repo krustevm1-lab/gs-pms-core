@@ -8,7 +8,12 @@ from fastapi.middleware.cors import CORSMiddleware
 
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
-from gs_pms.api.deps import init_and_seed_if_empty, require_active_session, require_role  # noqa: E402
+from gs_pms.api.deps import (  # noqa: E402
+    init_and_seed_if_empty,
+    require_active_session,
+    require_owner_session,
+    require_role,
+)
 from gs_pms.api.routers import (  # noqa: E402
     apartments,
     audit,
@@ -24,7 +29,10 @@ from gs_pms.api.routers import (  # noqa: E402
     housekeeping_cleaner,
     kamm_review,
     oversight,
+    owner_accounts,
+    owner_auth,
     owner_ledger,
+    owner_portal,
     reservations,
     shared_groups,
     shared_queue,
@@ -65,6 +73,10 @@ app.add_middleware(
 )
 
 app.include_router(auth.router)
+# Public by design - the owner portal's own login (username+password, but a
+# completely separate account system from staff Users - see
+# owner_auth.py's module docstring).
+app.include_router(owner_auth.router)
 # Public by design - no auth dependency. Booking.com/Airbnb fetch this
 # directly from their own servers and can't carry a session cookie; the
 # per-listing HMAC token in the URL itself is what gates access instead
@@ -102,6 +114,12 @@ app.include_router(sync_runs.router, dependencies=_admin_only)
 app.include_router(users.router, dependencies=_admin_only)
 app.include_router(booking_requests.router, dependencies=_protected)
 app.include_router(owner_ledger.router, dependencies=_protected)
+app.include_router(owner_accounts.router, dependencies=_admin_only)
+
+# Owner portal - gated by require_owner_session, never the staff
+# _protected/_admin_only groups above (see owner_auth.py's module
+# docstring for why these are kept structurally separate).
+app.include_router(owner_portal.router, dependencies=[Depends(require_owner_session)])
 
 
 @app.get("/health")

@@ -1,10 +1,17 @@
-import { Check, ChevronRight, Pencil, Search, X } from "lucide-react";
+import { Check, ChevronRight, KeyRound, Pencil, Search, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { getOwnerLedger, updateReservationBreakfast } from "../api";
+import {
+  getOwnerAccounts,
+  getOwnerLedger,
+  getSession,
+  setOwnerCredentials,
+  updateOwnerAccountActive,
+  updateReservationBreakfast,
+} from "../api";
 import { EmptyState } from "../EmptyState";
 import { SkeletonRows } from "../Skeleton";
 import { useToast } from "../toast";
-import type { OwnerLedgerGroup } from "../types";
+import type { OwnerAccount, OwnerLedgerGroup } from "../types";
 
 function money(value: string | null): string {
   return value ?? "—";
@@ -24,11 +31,59 @@ export default function Owners() {
   const [breakfastDraft, setBreakfastDraft] = useState("");
   const [savingId, setSavingId] = useState<string | null>(null);
 
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [accounts, setAccounts] = useState<OwnerAccount[] | null>(null);
+  const [editingAccountId, setEditingAccountId] = useState<string | null>(null);
+  const [accountDraft, setAccountDraft] = useState({ username: "", password: "" });
+  const [savingAccountId, setSavingAccountId] = useState<string | null>(null);
+
   function refresh() {
     getOwnerLedger({ fromDate: fromDate || undefined, toDate: toDate || undefined }).then(setGroups);
   }
 
+  function refreshAccounts() {
+    getOwnerAccounts().then(setAccounts);
+  }
+
   useEffect(refresh, []);
+
+  useEffect(() => {
+    getSession().then((result) => {
+      if (result.user?.role === "ADMIN") {
+        setIsAdmin(true);
+        refreshAccounts();
+      }
+    });
+  }, []);
+
+  function startEditingAccount(account: OwnerAccount) {
+    setEditingAccountId(account.id);
+    setAccountDraft({ username: account.username ?? "", password: "" });
+  }
+
+  async function saveAccount(accountId: string) {
+    setSavingAccountId(accountId);
+    try {
+      await setOwnerCredentials(accountId, accountDraft.username, accountDraft.password);
+      setEditingAccountId(null);
+      refreshAccounts();
+      showToast("Owner login saved.");
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Could not save login.", "error");
+    } finally {
+      setSavingAccountId(null);
+    }
+  }
+
+  async function toggleAccountActive(account: OwnerAccount) {
+    try {
+      await updateOwnerAccountActive(account.id, !account.active);
+      refreshAccounts();
+      showToast(account.active ? "Owner login deactivated." : "Owner login activated.");
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Could not update.", "error");
+    }
+  }
 
   function handleFilter(event: React.FormEvent) {
     event.preventDefault();
@@ -83,6 +138,95 @@ export default function Owners() {
           </button>
         </form>
       </section>
+
+      {isAdmin && (
+        <section className="card">
+          <p className="eyebrow">Admin only</p>
+          <h2>Owner portal logins</h2>
+          <p className="subtitle">
+            Owners can log in at /owner-login to see just their own apartments' bookings and payouts, in
+            Bulgarian. No self-registration — set or reset a login here and tell them directly.
+          </p>
+
+          {!accounts ? (
+            <SkeletonRows count={3} />
+          ) : (
+            <table>
+              <thead>
+                <tr>
+                  <th>Owner</th>
+                  <th>Username</th>
+                  <th>Status</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {accounts.map((account) => (
+                  <tr key={account.id}>
+                    <td>{account.name}</td>
+                    <td>
+                      {editingAccountId === account.id ? (
+                        <div className="inline-edit-row">
+                          <input
+                            type="text"
+                            placeholder="Username"
+                            value={accountDraft.username}
+                            onChange={(e) => setAccountDraft({ ...accountDraft, username: e.target.value })}
+                            autoFocus
+                          />
+                          <input
+                            type="text"
+                            placeholder="New password"
+                            value={accountDraft.password}
+                            onChange={(e) => setAccountDraft({ ...accountDraft, password: e.target.value })}
+                          />
+                          <button
+                            className="icon-button"
+                            onClick={() => saveAccount(account.id)}
+                            disabled={
+                              savingAccountId === account.id ||
+                              !accountDraft.username ||
+                              !accountDraft.password
+                            }
+                            aria-label="Save"
+                          >
+                            <Check size={13} />
+                          </button>
+                          <button
+                            className="icon-button"
+                            onClick={() => setEditingAccountId(null)}
+                            aria-label="Cancel edit"
+                          >
+                            <X size={13} />
+                          </button>
+                        </div>
+                      ) : (
+                        <button className="cell-edit-trigger" onClick={() => startEditingAccount(account)}>
+                          <KeyRound size={12} />
+                          {account.username ?? "No login set"}
+                          <Pencil size={12} />
+                        </button>
+                      )}
+                    </td>
+                    <td>
+                      <span className={`pill ${account.active ? "pill-active" : "pill-cancelled"}`}>
+                        {account.active ? "Active" : "Deactivated"}
+                      </span>
+                    </td>
+                    <td>
+                      {account.has_account && (
+                        <button className="link-button" onClick={() => toggleAccountActive(account)}>
+                          {account.active ? "Deactivate" : "Activate"}
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
+      )}
 
       {!groups ? (
         <section className="card">

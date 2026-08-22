@@ -7,9 +7,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from gs_pms.api.auth import get_current_user_id
+from gs_pms.api.owner_auth import get_current_owner_id
 from gs_pms.db import PROJECT_ROOT, get_database_url, make_engine, make_session_factory
 from gs_pms.domain.enums import UserRole
-from gs_pms.domain.models import Organization, User
+from gs_pms.domain.models import Organization, Owner, User
 from gs_pms.seed import seed_portfolio, seed_users
 
 _DATABASE_URL = get_database_url()
@@ -77,6 +78,30 @@ def require_role(*roles: UserRole):
             raise HTTPException(status_code=403, detail="You don't have access to this.")
 
     return _check
+
+
+def get_current_owner(request: Request, session: Session = Depends(get_session)) -> Owner:
+    """Owner-portal equivalent of get_current_user - resolves the acting
+    Owner and enforces its own kill switch (Owner.active). Deliberately
+    separate from get_current_user/require_active_session (see
+    owner_auth.py's module docstring): an owner session token can only ever
+    resolve to an Owner row, never a User row, so there's no path from an
+    owner login to a staff-only route."""
+    owner_id = get_current_owner_id(request)
+
+    if owner_id is None:
+        raise HTTPException(status_code=401, detail="Authentication required.")
+
+    owner = session.get(Owner, owner_id)
+
+    if owner is None or not owner.active:
+        raise HTTPException(status_code=401, detail="Authentication required.")
+
+    return owner
+
+
+def require_owner_session(request: Request, session: Session = Depends(get_session)) -> None:
+    get_current_owner(request, session)
 
 
 def run_migrations() -> None:

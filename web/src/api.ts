@@ -15,7 +15,9 @@ import type {
   Guest,
   GuestUpdateInput,
   OversightSummary,
+  OwnerAccount,
   OwnerLedgerGroup,
+  OwnerSessionResult,
   Reservation,
   ReservationCreateInput,
   SessionResult,
@@ -331,6 +333,45 @@ export function getOwnerLedger(options?: { fromDate?: string; toDate?: string })
 
   const query = params.toString();
   return request(`/owner-ledger${query ? `?${query}` : ""}`);
+}
+
+// Admin-only management of owner portal logins.
+export function getOwnerAccounts(): Promise<OwnerAccount[]> {
+  return request("/owner-accounts");
+}
+
+export function setOwnerCredentials(
+  ownerId: string,
+  username: string,
+  password: string,
+): Promise<OwnerAccount> {
+  return request(`/owner-accounts/${ownerId}/set-credentials`, {
+    method: "POST",
+    body: JSON.stringify({ username, password }),
+  });
+}
+
+export function updateOwnerAccountActive(ownerId: string, active: boolean): Promise<OwnerAccount> {
+  return request(`/owner-accounts/${ownerId}`, { method: "PATCH", body: JSON.stringify({ active }) });
+}
+
+// The owner portal itself - a completely separate session/cookie from the
+// staff login above (see owner_auth.py's module docstring), so these never
+// touch the shared `request()` credentials in a way that could cross over.
+export function ownerLogin(username: string, password: string): Promise<OwnerSessionResult> {
+  return request("/owner/login", { method: "POST", body: JSON.stringify({ username, password }) });
+}
+
+export function ownerLogout(): Promise<OwnerSessionResult> {
+  return request("/owner/logout", { method: "POST" });
+}
+
+export function getOwnerSession(): Promise<OwnerSessionResult> {
+  return request("/owner/session");
+}
+
+export function getOwnPortalLedger(): Promise<OwnerLedgerGroup[]> {
+  return request("/owner/ledger");
 }
 
 export { ApiError };

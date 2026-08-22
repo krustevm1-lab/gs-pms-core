@@ -234,6 +234,24 @@ tokens (INTERIM maps to the "in house" green, since a mid-stay clean means the g
 staying - the same state that color already represents). Shared CSS, so both the internal and public
 cleaner pages picked it up together.
 
+**Owner portal - real logins for apartment owners, in Bulgarian, scoped to just their own data**
+(2026-08-22): `Owner` gained `username`/`password_hash`/`active` fields (a real bcrypt-hashed login, not
+a token link) and its own completely separate auth system - `owner_auth.py` deliberately re-implements
+the session/cookie logic from scratch (own cookie name `gs_pms_owner_session`, own HMAC signing) rather
+than sharing anything with the staff `User`/`UserRole`/`api/auth.py` system, so an owner session can
+never be mistaken for staff access or vice versa, structurally, not just by convention. There's no
+self-registration or email-invite flow (Gmail access stays read-only by design) - Admin creates/resets
+an owner's login manually from a new "Owner portal logins" section on the Owners page, then tells them
+the credentials directly.
+
+`build_owner_ledger` (owners.py) gained an `owner_id` filter, so the new protected `GET /owner/ledger`
+endpoint can reuse the exact same computation, just scoped to one owner's apartments - the same data an
+Admin sees, minus every other owner's. The owner-facing pages (`/owner-login`, `/owner`) are standalone
+(no sidebar, reusing the `.cleaner-page` shell) and entirely in Bulgarian, grouped by apartment then by
+month to match the owner's own real spreadsheet format (guest, nights, price, commission, neto,
+breakfast, 60/40 split, and a "Банка" column that's just the 60% figure again, matching their existing
+habit) - no reconciliation/difference tracking and no expenses, both deliberately out of scope for now.
+
 ## What's here
 
 - `src/gs_pms/domain/` — SQLAlchemy models: `Organization`, `Apartment`, `ChannelListing`, `Guest`,

@@ -2364,6 +2364,17 @@ a:has(> .stat-card) {
   color: var(--ink-primary);
 }
 
+.owner-month-header {
+  background: color-mix(in srgb, var(--brand) 12%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--brand) 30%, var(--border));
+  border-radius: var(--radius-md);
+  padding: 8px 14px;
+  margin-bottom: 10px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--brand-strong);
+}
+
 /* Reservations register: sticky header, so a 20-column-wide, 40+ row
    table stays orientable while scrolling vertically. (Sticky left columns
    were tried too but made the table unusable in practice - removed.)

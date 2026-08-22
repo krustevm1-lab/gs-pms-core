@@ -103,14 +103,14 @@ export default function OwnerPortal() {
             {group.rows.length === 0 ? (
               <EmptyState title="Няма резервации" />
             ) : (
-              groupByMonth(group.rows).map(([key, rows]) => {
+              groupByMonth(group.rows).map(([key, rows], index) => {
                 const totalNeto = sum(rows.map((r) => r.neto));
                 const totalOwner = sum(rows.map((r) => r.owner_share));
                 const totalManager = sum(rows.map((r) => r.manager_share));
 
                 return (
-                  <div key={key} style={{ marginTop: 16 }}>
-                    <p className="eyebrow">{monthLabel(key)}</p>
+                  <div key={key} style={{ marginTop: index === 0 ? 12 : 24 }}>
+                    <div className="owner-month-header">{monthLabel(key)}</div>
                     <div style={{ overflowX: "auto" }}>
                       <table>
                         <thead>

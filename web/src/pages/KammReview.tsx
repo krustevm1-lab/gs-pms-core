@@ -1,6 +1,7 @@
-import { Check, Loader2, RefreshCw } from "lucide-react";
+import { Check, Loader2, RefreshCw, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
+  dismissUnmatchedKammItem,
   getApartments,
   getUnmatchedKammItems,
   resolveUnmatchedKammItem,
@@ -27,6 +28,7 @@ export default function KammReview() {
   const [syncing, setSyncing] = useState<"kamm" | "airbnb" | null>(null);
   const [syncResult, setSyncResult] = useState<{ source: string; result: GmailSyncResult } | null>(null);
   const [syncError, setSyncError] = useState("");
+  const [dismissingId, setDismissingId] = useState<string | null>(null);
 
   function refresh() {
     setLoading(true);
@@ -104,6 +106,23 @@ export default function KammReview() {
         ...prev,
         [item.id]: err instanceof Error ? err.message : "Could not resolve this item.",
       }));
+    }
+  }
+
+  async function dismiss(item: UnmatchedImportItem) {
+    setDismissingId(item.id);
+    setErrors((prev) => ({ ...prev, [item.id]: "" }));
+    try {
+      await dismissUnmatchedKammItem(item.id);
+      refresh();
+      showToast(`Dismissed ${item.external_reservation_id} without creating a reservation.`);
+    } catch (err) {
+      setErrors((prev) => ({
+        ...prev,
+        [item.id]: err instanceof Error ? err.message : "Could not dismiss this item.",
+      }));
+    } finally {
+      setDismissingId(null);
     }
   }
 
@@ -259,6 +278,16 @@ export default function KammReview() {
                 <button className="primary" onClick={() => resolve(item)}>
                   <Check size={16} />
                   Resolve
+                </button>
+
+                <button
+                  className="secondary"
+                  onClick={() => dismiss(item)}
+                  disabled={dismissingId === item.id}
+                  title="Give up on this one - no reservation will be created, no revenue recorded"
+                >
+                  <X size={16} />
+                  {dismissingId === item.id ? "Dismissing…" : "Dismiss"}
                 </button>
               </div>
 

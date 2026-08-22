@@ -67,3 +67,40 @@ def resolve_unmatched(
     session.commit()
 
     return item
+
+
+@router.post("/{item_id}/dismiss", response_model=UnmatchedImportItemOut)
+def dismiss_unmatched(
+    item_id: str,
+    session: Session = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+) -> UnmatchedImportItem:
+    """For a queue item nobody intends to chase down - a stale, already-over
+    stay where the apartment is unrecoverable without guesswork. Distinct
+    from resolving: no reservation is created, so no revenue is recorded for
+    it. That's a deliberate, visible decision, not a fix, hence its own
+    audit action rather than reusing KAMM_ITEM_RESOLVED.
+    """
+    item = session.get(UnmatchedImportItem, item_id)
+
+    if item is None:
+        raise HTTPException(status_code=404, detail="Queue item not found.")
+
+    if item.status != ImportItemStatus.PENDING:
+        raise HTTPException(status_code=409, detail="This item is no longer pending.")
+
+    item.status = ImportItemStatus.DISMISSED
+
+    record_audit_event(
+        session,
+        action=AuditAction.KAMM_ITEM_DISMISSED,
+        entity_type="UnmatchedImportItem",
+        entity_id=item.id,
+        summary=f"Dismissed unresolved {item.channel.value} item {item.external_reservation_id} without creating a reservation.",
+        before_state="status=PENDING",
+        after_state="status=DISMISSED",
+        actor=current_user.display_name,
+    )
+    session.commit()
+
+    return item

@@ -475,3 +475,54 @@ def test_kamm_unmatched_queue_and_resolve(client: TestClient):
 
     assert resolve_response.status_code == 200
     assert resolve_response.json()["status"] == "RESOLVED"
+
+
+def test_dismiss_unmatched_kamm_item_creates_no_reservation(client: TestClient):
+    from gs_pms.importers.kamm_import import process_kamm_booking_notification
+
+    email = """
+    Booking.com - Нова резервация! (5555555555, петък, 14 август 2025 г.)
+    Booking confirmation — 5555555555
+    https://admin.booking.com/hotel/hoteladmin/extranet_ng/manage/booking.html?res_id=5555555555&hotel_id=13885890
+    """
+
+    override = app.dependency_overrides[get_session]
+    session_gen = override()
+    session = next(session_gen)
+    process_kamm_booking_notification(session, email)
+    session.commit()
+
+    item_id = client.get("/kamm/unmatched").json()[0]["id"]
+
+    dismiss_response = client.post(f"/kamm/unmatched/{item_id}/dismiss")
+
+    assert dismiss_response.status_code == 200
+    assert dismiss_response.json()["status"] == "DISMISSED"
+    assert client.get("/kamm/unmatched").json() == []
+
+
+def test_dismissing_an_already_resolved_item_is_refused(client: TestClient):
+    from gs_pms.importers.kamm_import import process_kamm_booking_notification
+
+    email = """
+    Booking.com - Нова резервация! (4444444444, петък, 14 август 2026 г.)
+    Booking confirmation — 4444444444
+    https://admin.booking.com/hotel/hoteladmin/extranet_ng/manage/booking.html?res_id=4444444444&hotel_id=13885890
+    """
+
+    override = app.dependency_overrides[get_session]
+    session_gen = override()
+    session = next(session_gen)
+    process_kamm_booking_notification(session, email)
+    session.commit()
+
+    item_id = client.get("/kamm/unmatched").json()[0]["id"]
+    apartment_id = _apartment_id(client, "92")
+    client.post(
+        f"/kamm/unmatched/{item_id}/resolve",
+        json={"apartment_id": apartment_id, "check_in": "2026-08-14", "check_out": "2026-08-18"},
+    )
+
+    response = client.post(f"/kamm/unmatched/{item_id}/dismiss")
+
+    assert response.status_code == 409

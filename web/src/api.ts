@@ -148,6 +148,10 @@ export function resolveUnmatchedKammItem(
   });
 }
 
+export function dismissUnmatchedKammItem(id: string): Promise<UnmatchedImportItem> {
+  return request(`/kamm/unmatched/${id}/dismiss`, { method: "POST" });
+}
+
 export function syncGmailKammNotifications(): Promise<GmailSyncResult> {
   return request("/gmail/sync-kamm-notifications", { method: "POST" });
 }

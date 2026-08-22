@@ -1,7 +1,7 @@
 export type OwnershipModel = "MANAGED_FOR_OWNER" | "CO_OWNED";
 export type Channel = "BOOKING" | "AIRBNB" | "DIRECT";
 export type ReservationStatus = "ACTIVE" | "CANCELLED";
-export type ImportItemStatus = "PENDING" | "RESOLVED";
+export type ImportItemStatus = "PENDING" | "RESOLVED" | "DISMISSED";
 export type UserRole = "MANAGER" | "ADMIN";
 
 export type User = {

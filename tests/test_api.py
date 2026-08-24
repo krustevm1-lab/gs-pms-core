@@ -526,3 +526,60 @@ def test_dismissing_an_already_resolved_item_is_refused(client: TestClient):
     response = client.post(f"/kamm/unmatched/{item_id}/dismiss")
 
     assert response.status_code == 409
+
+
+def test_reopen_for_review_returns_item_to_pending(client: TestClient):
+    from gs_pms.importers.kamm_import import process_kamm_booking_notification
+
+    email = """
+    Booking.com - Нова резервация! (3333333333, петък, 14 август 2026 г.)
+    Booking confirmation — 3333333333
+    https://admin.booking.com/hotel/hoteladmin/extranet_ng/manage/booking.html?res_id=3333333333&hotel_id=13885890
+    """
+
+    override = app.dependency_overrides[get_session]
+    session_gen = override()
+    session = next(session_gen)
+    process_kamm_booking_notification(session, email)
+    session.commit()
+
+    item_id = client.get("/kamm/unmatched").json()[0]["id"]
+    apartment_id = _apartment_id(client, "92")
+    client.post(
+        f"/kamm/unmatched/{item_id}/resolve",
+        json={"apartment_id": apartment_id, "check_in": "2026-08-14", "check_out": "2026-08-18"},
+    )
+    reservations = client.get("/reservations", params={"apartment_id": apartment_id}).json()
+    reservation_id = next(r["id"] for r in reservations if r["check_in"] == "2026-08-14")
+
+    response = client.post(f"/reservations/{reservation_id}/reopen-for-review")
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "CANCELLED"
+
+    queue = client.get("/kamm/unmatched").json()
+    reopened_item = next(i for i in queue if i["id"] == item_id)
+    assert reopened_item["status"] == "PENDING"
+
+
+def test_reopening_a_non_review_reservation_is_refused(client: TestClient):
+    apartment_id = _apartment_id(client, "A5")
+    created = client.post(
+        "/reservations",
+        json={
+            "apartment_id": apartment_id,
+            "channel": "DIRECT",
+            "check_in": "2026-09-10",
+            "check_out": "2026-09-15",
+        },
+    ).json()
+
+    response = client.post(f"/reservations/{created['id']}/reopen-for-review")
+
+    assert response.status_code == 400
+
+
+def test_reopening_unknown_reservation_404s(client: TestClient):
+    response = client.post("/reservations/does-not-exist/reopen-for-review")
+
+    assert response.status_code == 404

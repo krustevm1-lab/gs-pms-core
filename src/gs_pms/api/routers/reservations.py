@@ -13,8 +13,8 @@ from gs_pms.availability import (
     create_reservation,
     update_reservation_guest,
 )
-from gs_pms.domain.enums import AuditAction, ReservationStatus
-from gs_pms.domain.models import Reservation, User
+from gs_pms.domain.enums import AuditAction, ImportItemStatus, ReservationStatus
+from gs_pms.domain.models import Reservation, UnmatchedImportItem, User
 from gs_pms.guests import get_or_create_guest
 
 router = APIRouter(prefix="/reservations", tags=["reservations"])
@@ -265,6 +265,61 @@ def cancel_reservation_endpoint(
         ),
         before_state=f"status={before_status}",
         after_state=f"status={reservation.status.value}",
+        actor=current_user.display_name,
+    )
+    session.commit()
+
+    return reservation_to_out(reservation)
+
+
+@router.post("/{reservation_id}/reopen-for-review", response_model=ReservationOut)
+def reopen_for_review(
+    reservation_id: str,
+    session: Session = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+) -> ReservationOut:
+    """For a reservation that was resolved wrong enough to redo from scratch,
+    not just correct in place - cancels it and reopens the KAMM/Airbnb queue
+    item that created it, so it's back to PENDING for a fresh Resolve.
+
+    Only reservations that actually came from that queue can be reopened -
+    a direct booking or a plain iCal import never had a queue item to return
+    to, so there's nothing to reverse here beyond a normal cancel.
+    """
+    reservation = session.get(Reservation, reservation_id)
+
+    if reservation is None:
+        raise HTTPException(status_code=404, detail="Reservation not found.")
+
+    item = session.execute(
+        select(UnmatchedImportItem).where(
+            UnmatchedImportItem.resolved_reservation_id == reservation_id,
+            UnmatchedImportItem.status == ImportItemStatus.RESOLVED,
+        )
+    ).scalar_one_or_none()
+
+    if item is None:
+        raise HTTPException(
+            status_code=400,
+            detail="This reservation wasn't created by resolving a review queue item - cancel it directly instead.",
+        )
+
+    cancel_reservation(session, reservation, reason="Reopened for review.")
+    item.status = ImportItemStatus.PENDING
+    item.resolved_apartment_id = None
+    item.resolved_reservation_id = None
+
+    record_audit_event(
+        session,
+        action=AuditAction.KAMM_ITEM_REOPENED,
+        entity_type="UnmatchedImportItem",
+        entity_id=item.id,
+        summary=(
+            f"Reopened {item.channel.value} reservation {item.external_reservation_id} for review - "
+            f"cancelled its {reservation.apartment.code} reservation and returned it to the queue."
+        ),
+        before_state="status=RESOLVED",
+        after_state="status=PENDING",
         actor=current_user.display_name,
     )
     session.commit()

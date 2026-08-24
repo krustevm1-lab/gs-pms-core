@@ -1,6 +1,6 @@
-import { ChevronLeft, ChevronRight, Loader2, Save } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2, RotateCcw, Save } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { getApartments, getReservations, updateReservationGuest } from "../api";
+import { getApartments, getReservations, reopenReservationForReview, updateReservationGuest } from "../api";
 import { useToast } from "../toast";
 import type { Apartment, Reservation } from "../types";
 
@@ -67,6 +67,7 @@ export default function Calendar() {
   const [selected, setSelected] = useState<Reservation | null>(null);
   const [guestDraft, setGuestDraft] = useState("");
   const [savingGuest, setSavingGuest] = useState(false);
+  const [reopening, setReopening] = useState(false);
 
   useEffect(() => {
     getApartments().then(setApartments);
@@ -101,6 +102,21 @@ export default function Calendar() {
       showToast(err instanceof Error ? err.message : "Could not update guest name.", "error");
     } finally {
       setSavingGuest(false);
+    }
+  }
+
+  async function handleReopenForReview() {
+    if (!selected) return;
+    setReopening(true);
+    try {
+      const updated = await reopenReservationForReview(selected.id);
+      setReservations((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
+      setSelected(null);
+      showToast("Cancelled and returned to the review queue.");
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Could not reopen this reservation.", "error");
+    } finally {
+      setReopening(false);
     }
   }
 
@@ -295,6 +311,19 @@ export default function Calendar() {
                 </button>
               </div>
             </label>
+
+            {selected.status === "ACTIVE" && selected.channel !== "DIRECT" && (
+              <button
+                className="secondary"
+                onClick={handleReopenForReview}
+                disabled={reopening}
+                title="Cancels this reservation and sends it back to the KAMM review queue for a fresh Resolve"
+                style={{ marginTop: 14 }}
+              >
+                {reopening ? <Loader2 size={15} className="spin" /> : <RotateCcw size={15} />}
+                {reopening ? "Reopening…" : "Reopen for review"}
+              </button>
+            )}
           </div>
         </div>
       )}

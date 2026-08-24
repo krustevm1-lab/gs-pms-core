@@ -104,6 +104,10 @@ export function cancelReservation(id: string): Promise<Reservation> {
   return request(`/reservations/${id}/cancel`, { method: "POST" });
 }
 
+export function reopenReservationForReview(id: string): Promise<Reservation> {
+  return request(`/reservations/${id}/reopen-for-review`, { method: "POST" });
+}
+
 export function updateReservationGuest(id: string, guestName: string | null): Promise<Reservation> {
   return request(`/reservations/${id}`, {
     method: "PATCH",

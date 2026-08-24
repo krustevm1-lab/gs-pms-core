@@ -832,6 +832,9 @@ h2 {
   color: color-mix(in srgb, var(--brand) var(--pill-text-pct), var(--mix-shade));
   border: 1px solid color-mix(in srgb, var(--brand) var(--pill-border-pct), transparent);
   margin-bottom: 8px;
+  /* A status label, not data - selecting a nearby ID (e.g. a reservation
+     number) shouldn't drag "PENDING" into the copied text. */
+  user-select: none;
 }
 
 .pill-active {

@@ -182,6 +182,169 @@ def test_apply_enriches_existing_reservation_with_same_exact_dates(db_session: S
     assert len(all_reservations) == 1
 
 
+def _wide_placeholder(session: Session, apartment_id: str, check_in: str, check_out: str) -> Reservation:
+    placeholder = Reservation(
+        apartment_id=apartment_id,
+        channel=Channel.BOOKING,
+        external_reservation_id="wide-placeholder@booking.com",
+        check_in=date_type.fromisoformat(check_in),
+        check_out=date_type.fromisoformat(check_out),
+        status=ReservationStatus.ACTIVE,
+        notes="CLOSED - Not available",
+    )
+    session.add(placeholder)
+    session.commit()
+    return placeholder
+
+
+def test_carve_out_from_middle_of_placeholder_leaves_two_remainders(db_session: Session):
+    apartment_id = _g14_apartment_id(db_session)
+    db_session.add(
+        Beds24RoomMapping(apartment_id=apartment_id, beds24_property_id=349240, beds24_room_id=720636)
+    )
+    placeholder = _wide_placeholder(db_session, apartment_id, "2026-11-01", "2026-11-10")
+
+    event = parse_booking_webhook(db_session, _booking_webhook_payload())  # 2026-11-05 -> 2026-11-08
+    result = apply_beds24_event(db_session, event)
+    db_session.commit()
+
+    assert result.outcome == Beds24WebhookOutcome.APPLIED
+    assert result.reservation.external_reservation_id == "beds24-999001"
+    assert str(result.reservation.check_in) == "2026-11-05"
+    assert str(result.reservation.check_out) == "2026-11-08"
+
+    all_reservations = db_session.execute(
+        select(Reservation)
+        .where(Reservation.apartment_id == apartment_id, Reservation.status == ReservationStatus.ACTIVE)
+        .order_by(Reservation.check_in)
+    ).scalars().all()
+    assert len(all_reservations) == 3
+    left, middle, right = all_reservations
+    assert (str(left.check_in), str(left.check_out)) == ("2026-11-01", "2026-11-05")
+    assert left.id == placeholder.id
+    assert (str(middle.check_in), str(middle.check_out)) == ("2026-11-05", "2026-11-08")
+    assert middle.id == result.reservation.id
+    assert (str(right.check_in), str(right.check_out)) == ("2026-11-08", "2026-11-10")
+    assert right.guest_id is None
+
+
+def test_carve_out_from_left_edge_shrinks_placeholder(db_session: Session):
+    apartment_id = _g14_apartment_id(db_session)
+    db_session.add(
+        Beds24RoomMapping(apartment_id=apartment_id, beds24_property_id=349240, beds24_room_id=720636)
+    )
+    placeholder = _wide_placeholder(db_session, apartment_id, "2026-11-05", "2026-11-10")
+
+    event = parse_booking_webhook(db_session, _booking_webhook_payload())  # 2026-11-05 -> 2026-11-08
+    apply_beds24_event(db_session, event)
+    db_session.commit()
+
+    all_reservations = db_session.execute(
+        select(Reservation)
+        .where(Reservation.apartment_id == apartment_id, Reservation.status == ReservationStatus.ACTIVE)
+        .order_by(Reservation.check_in)
+    ).scalars().all()
+    assert len(all_reservations) == 2
+    assert (str(all_reservations[1].check_in), str(all_reservations[1].check_out)) == ("2026-11-08", "2026-11-10")
+    assert all_reservations[1].id == placeholder.id
+
+
+def test_carve_out_from_right_edge_shrinks_placeholder(db_session: Session):
+    apartment_id = _g14_apartment_id(db_session)
+    db_session.add(
+        Beds24RoomMapping(apartment_id=apartment_id, beds24_property_id=349240, beds24_room_id=720636)
+    )
+    placeholder = _wide_placeholder(db_session, apartment_id, "2026-11-01", "2026-11-08")
+
+    event = parse_booking_webhook(db_session, _booking_webhook_payload())  # 2026-11-05 -> 2026-11-08
+    apply_beds24_event(db_session, event)
+    db_session.commit()
+
+    all_reservations = db_session.execute(
+        select(Reservation)
+        .where(Reservation.apartment_id == apartment_id, Reservation.status == ReservationStatus.ACTIVE)
+        .order_by(Reservation.check_in)
+    ).scalars().all()
+    assert len(all_reservations) == 2
+    assert (str(all_reservations[0].check_in), str(all_reservations[0].check_out)) == ("2026-11-01", "2026-11-05")
+    assert all_reservations[0].id == placeholder.id
+
+
+def test_placeholder_with_assigned_guest_is_never_carved(db_session: Session):
+    """A reservation with a real guest already isn't a coarse placeholder -
+    even if its dates strictly contain the incoming booking, it must be
+    left untouched and reported as a genuine conflict instead."""
+    apartment_id = _g14_apartment_id(db_session)
+    db_session.add(
+        Beds24RoomMapping(apartment_id=apartment_id, beds24_property_id=349240, beds24_room_id=720636)
+    )
+    from gs_pms.guests import get_or_create_guest
+
+    guest = get_or_create_guest(db_session, "Someone Real")
+    db_session.add(
+        Reservation(
+            apartment_id=apartment_id,
+            channel=Channel.DIRECT,
+            external_reservation_id=None,
+            check_in=date_type.fromisoformat("2026-11-01"),
+            check_out=date_type.fromisoformat("2026-11-10"),
+            status=ReservationStatus.ACTIVE,
+            guest_id=guest.id,
+        )
+    )
+    db_session.commit()
+
+    event = parse_booking_webhook(db_session, _booking_webhook_payload())  # 2026-11-05 -> 2026-11-08
+    result = apply_beds24_event(db_session, event)
+    db_session.commit()
+
+    assert result.outcome == Beds24WebhookOutcome.CONFLICT
+
+    all_reservations = db_session.execute(
+        select(Reservation).where(Reservation.apartment_id == apartment_id)
+    ).scalars().all()
+    assert len(all_reservations) == 1
+
+
+def test_ambiguous_multiple_containing_placeholders_falls_back_to_conflict(db_session: Session):
+    apartment_id = _g14_apartment_id(db_session)
+    db_session.add(
+        Beds24RoomMapping(apartment_id=apartment_id, beds24_property_id=349240, beds24_room_id=720636)
+    )
+    db_session.add(
+        Reservation(
+            apartment_id=apartment_id,
+            channel=Channel.BOOKING,
+            external_reservation_id="wide-1@booking.com",
+            check_in=date_type.fromisoformat("2026-11-01"),
+            check_out=date_type.fromisoformat("2026-11-10"),
+            status=ReservationStatus.ACTIVE,
+        )
+    )
+    db_session.add(
+        Reservation(
+            apartment_id=apartment_id,
+            channel=Channel.AIRBNB,
+            external_reservation_id="wide-2@airbnb.com",
+            check_in=date_type.fromisoformat("2026-11-02"),
+            check_out=date_type.fromisoformat("2026-11-09"),
+            status=ReservationStatus.ACTIVE,
+        )
+    )
+    db_session.commit()
+
+    event = parse_booking_webhook(db_session, _booking_webhook_payload())  # 2026-11-05 -> 2026-11-08
+    result = apply_beds24_event(db_session, event)
+    db_session.commit()
+
+    assert result.outcome == Beds24WebhookOutcome.CONFLICT
+
+    all_reservations = db_session.execute(
+        select(Reservation).where(Reservation.apartment_id == apartment_id)
+    ).scalars().all()
+    assert len(all_reservations) == 2
+
+
 def test_apply_second_webhook_for_same_booking_updates_not_duplicates(db_session: Session):
     apartment_id = _g14_apartment_id(db_session)
     db_session.add(

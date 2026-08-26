@@ -11,11 +11,17 @@ from __future__ import annotations
 import dataclasses
 import datetime
 import enum
+import uuid
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from gs_pms.availability import ReservationConflictError, upsert_reservation_from_external
+from gs_pms.availability import (
+    ReservationConflictError,
+    cancel_reservation,
+    create_reservation,
+    upsert_reservation_from_external,
+)
 from gs_pms.channel_manager.base import NormalizedBookingEvent, UnmappedBookingEvent
 from gs_pms.domain.enums import ImportItemStatus, ReservationStatus
 from gs_pms.domain.models import Reservation, UnmatchedImportItem
@@ -57,6 +63,24 @@ def apply_beds24_event(
                 ),
                 reservation=existing,
             )
+
+        placeholder = _find_containing_placeholder(session, event.apartment_id, event.check_in, event.check_out)
+        if placeholder is not None:
+            try:
+                carved = _carve_out_from_placeholder(session, placeholder, event)
+            except ReservationConflictError:
+                pass  # something else also overlaps - fall through to the normal conflict path below
+            else:
+                return Beds24WebhookResult(
+                    outcome=Beds24WebhookOutcome.APPLIED,
+                    detail=(
+                        f"Carved Beds24 booking {event.external_reservation_id} out of a wider "
+                        f"unassigned placeholder ({placeholder.channel.value}/"
+                        f"{placeholder.external_reservation_id}) that turned out to cover more than "
+                        "one real stay."
+                    ),
+                    reservation=carved,
+                )
 
     guest_id = get_or_create_guest(session, event.guest_name).id if event.guest_name else None
 
@@ -108,6 +132,96 @@ def _find_exact_match(
         Reservation.check_out == check_out,
     )
     return session.execute(stmt).scalar_one_or_none()
+
+
+def _find_containing_placeholder(
+    session: Session, apartment_id: str, check_in: datetime.date, check_out: datetime.date
+) -> Reservation | None:
+    """An active, guest-less reservation whose range strictly contains the
+    incoming booking's dates - a coarse block (a merged run of consecutive
+    guest stays iCal only exposed as one continuous "unavailable" span, or
+    an owner closure later partially reopened) that a real Beds24 booking
+    has now shown to actually be narrower, or to contain a real stay,
+    than what was originally recorded.
+
+    guest_id IS NULL is the safety gate: a reservation with a real assigned
+    guest is never a "coarse" placeholder, so it's never touched here -
+    only routes that already ran through _find_exact_match/_enrich or a
+    genuine independent booking would have set that. Requires exactly one
+    match; more than one candidate is too ambiguous to guess, same
+    conservative rule as everywhere else in this module.
+    """
+    stmt = select(Reservation).where(
+        Reservation.apartment_id == apartment_id,
+        Reservation.status == ReservationStatus.ACTIVE,
+        Reservation.guest_id.is_(None),
+        Reservation.check_in <= check_in,
+        Reservation.check_out >= check_out,
+    )
+    candidates = session.execute(stmt).scalars().all()
+    # Excludes an exact-range match - that's handled (and enriched) earlier.
+    candidates = [c for c in candidates if not (c.check_in == check_in and c.check_out == check_out)]
+
+    return candidates[0] if len(candidates) == 1 else None
+
+
+def _carve_out_from_placeholder(
+    session: Session, placeholder: Reservation, event: NormalizedBookingEvent
+) -> Reservation:
+    """Creates the accurate Beds24 reservation for event's exact dates,
+    then shrinks/splits/cancels whatever's left of the placeholder so the
+    two never double-count the same nights. Raises ReservationConflictError
+    (uncaught here, left for the caller) if something other than the
+    placeholder itself also overlaps - carving is only attempted when the
+    placeholder is the sole explanation for the overlap.
+    """
+    guest_id = get_or_create_guest(session, event.guest_name).id if event.guest_name else None
+
+    new_reservation = create_reservation(
+        session,
+        apartment_id=event.apartment_id,
+        channel=event.channel,
+        external_reservation_id=event.external_reservation_id,
+        check_in=event.check_in,
+        check_out=event.check_out,
+        guest_id=guest_id,
+        notes="Booked via Beds24 (carved out of a wider placeholder).",
+        price=event.price,
+        commission=event.commission,
+        currency=event.currency,
+        exclude_reservation_id=placeholder.id,
+    )
+
+    left_start, left_end = placeholder.check_in, event.check_in
+    right_start, right_end = event.check_out, placeholder.check_out
+    has_left = left_start < left_end
+    has_right = right_start < right_end
+
+    if has_left and has_right:
+        placeholder.check_out = left_end
+        session.add(
+            Reservation(
+                apartment_id=placeholder.apartment_id,
+                channel=placeholder.channel,
+                external_reservation_id=f"{placeholder.external_reservation_id}-remainder-{uuid.uuid4().hex[:8]}",
+                check_in=right_start,
+                check_out=right_end,
+                status=ReservationStatus.ACTIVE,
+                notes=placeholder.notes,
+                paid=placeholder.paid,
+            )
+        )
+    elif has_left:
+        placeholder.check_out = left_end
+    elif has_right:
+        placeholder.check_in = right_start
+    else:
+        cancel_reservation(
+            session, placeholder, reason="Fully replaced by accurate Beds24 booking(s)."
+        )
+
+    session.flush()
+    return new_reservation
 
 
 def _enrich_reservation(session: Session, reservation: Reservation, event: NormalizedBookingEvent) -> None:

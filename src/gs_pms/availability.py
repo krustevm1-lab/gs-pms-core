@@ -85,8 +85,15 @@ def create_reservation(
     price: decimal.Decimal | None = None,
     commission: decimal.Decimal | None = None,
     currency: str | None = None,
+    exclude_reservation_id: str | None = None,
 ) -> Reservation:
-    conflicts = find_conflicts(session, apartment_id, check_in, check_out)
+    """exclude_reservation_id lets a caller create a reservation inside a
+    date range it already knows overlaps exactly one other active
+    reservation on purpose (see beds24_import.py's placeholder carve-out) -
+    every other active reservation is still checked normally."""
+    conflicts = find_conflicts(
+        session, apartment_id, check_in, check_out, exclude_reservation_id=exclude_reservation_id
+    )
 
     if conflicts:
         raise ReservationConflictError(conflicts)

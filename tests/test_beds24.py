@@ -1,4 +1,5 @@
 import os
+from datetime import date as date_type
 
 os.environ.setdefault("GS_PMS_DATABASE_URL", "sqlite:///./.test_gs_pms.db")
 os.environ.setdefault("MANAGER_PASSWORD", "test-password")
@@ -140,6 +141,45 @@ def test_apply_unmapped_event_creates_queue_item(db_session: Session):
     stored = db_session.get(UnmatchedImportItem, result.queue_item.id)
     assert stored.external_reservation_id == "beds24-999001"
     assert stored.guest_name == "Jane Doe"
+
+
+def test_apply_enriches_existing_reservation_with_same_exact_dates(db_session: Session):
+    """Same apartment, same exact dates, but a DIFFERENT external id (e.g. an
+    older iCal-imported placeholder) - should enrich that reservation
+    in-place, not report a conflict and not create a second row."""
+    apartment_id = _g14_apartment_id(db_session)
+    db_session.add(
+        Beds24RoomMapping(apartment_id=apartment_id, beds24_property_id=349240, beds24_room_id=720636)
+    )
+    placeholder = Reservation(
+        apartment_id=apartment_id,
+        channel=Channel.BOOKING,
+        external_reservation_id="abc123@booking.com",
+        check_in=date_type.fromisoformat("2026-11-05"),
+        check_out=date_type.fromisoformat("2026-11-08"),
+        status=ReservationStatus.ACTIVE,
+    )
+    db_session.add(placeholder)
+    db_session.commit()
+
+    event = parse_booking_webhook(db_session, _booking_webhook_payload())
+    result = apply_beds24_event(db_session, event)
+    db_session.commit()
+
+    assert result.outcome == Beds24WebhookOutcome.APPLIED
+    assert result.reservation.id == placeholder.id
+
+    stored = db_session.get(Reservation, placeholder.id)
+    assert stored.external_reservation_id == "abc123@booking.com"
+    assert stored.channel == Channel.BOOKING
+    assert stored.guest.full_name == "Jane Doe"
+    assert float(stored.price) == pytest.approx(250.50)
+    assert "Confirmed by Beds24" in (stored.notes or "")
+
+    all_reservations = db_session.execute(
+        select(Reservation).where(Reservation.apartment_id == apartment_id)
+    ).scalars().all()
+    assert len(all_reservations) == 1
 
 
 def test_apply_second_webhook_for_same_booking_updates_not_duplicates(db_session: Session):

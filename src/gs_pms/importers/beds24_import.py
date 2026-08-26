@@ -9,6 +9,7 @@ consumes.
 from __future__ import annotations
 
 import dataclasses
+import datetime
 import enum
 
 from sqlalchemy import select
@@ -16,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from gs_pms.availability import ReservationConflictError, upsert_reservation_from_external
 from gs_pms.channel_manager.base import NormalizedBookingEvent, UnmappedBookingEvent
-from gs_pms.domain.enums import Channel, ImportItemStatus
+from gs_pms.domain.enums import ImportItemStatus, ReservationStatus
 from gs_pms.domain.models import Reservation, UnmatchedImportItem
 from gs_pms.guests import get_or_create_guest
 
@@ -41,6 +42,21 @@ def apply_beds24_event(
 ) -> Beds24WebhookResult:
     if isinstance(event, UnmappedBookingEvent):
         return _queue_for_review(session, event)
+
+    if not event.cancelled:
+        existing = _find_exact_match(session, event.apartment_id, event.check_in, event.check_out)
+        if existing is not None and existing.external_reservation_id != event.external_reservation_id:
+            _enrich_reservation(session, existing, event)
+            return Beds24WebhookResult(
+                outcome=Beds24WebhookOutcome.APPLIED,
+                detail=(
+                    f"Enriched existing reservation ({existing.channel.value}/"
+                    f"{existing.external_reservation_id}) with Beds24 booking "
+                    f"{event.external_reservation_id} - same apartment, same exact dates, "
+                    "so treated as the same real stay rather than a new one."
+                ),
+                reservation=existing,
+            )
 
     guest_id = get_or_create_guest(session, event.guest_name).id if event.guest_name else None
 
@@ -74,6 +90,48 @@ def apply_beds24_event(
         detail=f"Applied Beds24 booking {event.external_reservation_id}.",
         reservation=reservation,
     )
+
+
+def _find_exact_match(
+    session: Session, apartment_id: str, check_in: datetime.date, check_out: datetime.date
+) -> Reservation | None:
+    """Same apartment, same exact dates as an already-active reservation -
+    virtually certainly the same real stay, first recorded by some other
+    source (iCal, Gmail) before Beds24 knew about it. Matches on exact dates
+    only, never channel or listing text - same deliberate rule
+    airbnb_email_import.py already uses, for the same reason (a coincidental
+    overlap is far more dangerous to guess wrong than to flag)."""
+    stmt = select(Reservation).where(
+        Reservation.apartment_id == apartment_id,
+        Reservation.status == ReservationStatus.ACTIVE,
+        Reservation.check_in == check_in,
+        Reservation.check_out == check_out,
+    )
+    return session.execute(stmt).scalar_one_or_none()
+
+
+def _enrich_reservation(session: Session, reservation: Reservation, event: NormalizedBookingEvent) -> None:
+    """Fills in details Beds24 has that the matched reservation may not.
+
+    Never touches channel or external_reservation_id - those stay as the
+    matched reservation's identity for whatever source created it first;
+    this is enrichment, not a channel switch (same rule as
+    airbnb_email_import._enrich_reservation).
+    """
+    if event.guest_name:
+        reservation.guest_id = get_or_create_guest(session, event.guest_name).id
+    if event.price is not None:
+        reservation.price = event.price
+    if event.commission is not None:
+        reservation.commission = event.commission
+    if event.currency:
+        reservation.currency = event.currency
+
+    note = f"Confirmed by Beds24 (booking {event.external_reservation_id})."
+    if not reservation.notes or note not in reservation.notes:
+        reservation.notes = f"{reservation.notes}\n{note}" if reservation.notes else note
+
+    session.flush()
 
 
 def _queue_for_review(session: Session, event: UnmappedBookingEvent) -> Beds24WebhookResult:

@@ -8,8 +8,15 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from gs_pms.api.deps import get_session
-from gs_pms.api.schemas import Beds24RoomMappingCreateIn, Beds24RoomMappingOut, Beds24RoomMappingUpdateIn
+from gs_pms.api.schemas import (
+    Beds24BackfillOut,
+    Beds24RoomMappingCreateIn,
+    Beds24RoomMappingOut,
+    Beds24RoomMappingUpdateIn,
+)
+from gs_pms.channel_manager.beds24 import Beds24ApiError, Beds24AuthError, Beds24Client, parse_booking_webhook
 from gs_pms.domain.models import Beds24RoomMapping
+from gs_pms.importers.beds24_import import Beds24WebhookOutcome, apply_beds24_event
 
 router = APIRouter(prefix="/beds24-mappings", tags=["beds24"])
 
@@ -81,3 +88,55 @@ def update_mapping(
     session.commit()
 
     return _to_out(mapping)
+
+
+@router.post("/{mapping_id}/backfill", response_model=Beds24BackfillOut)
+def backfill_mapping(mapping_id: str, session: Session = Depends(get_session)) -> Beds24BackfillOut:
+    """One-time pull of a newly-connected property's current bookings.
+
+    Needed because bookings pulled into Beds24 via its own "Import Existing
+    Bookings" wizard never went through our webhook - from Beds24's side
+    nothing "happened" for them, so there was never an event to push. Every
+    booking after this point arrives normally via the webhook; this only
+    covers the gap between "property imported" and "webhook connected".
+    """
+    mapping = session.get(Beds24RoomMapping, mapping_id)
+
+    if mapping is None:
+        raise HTTPException(status_code=404, detail="Mapping not found.")
+
+    try:
+        client = Beds24Client()
+        bookings = client.get_bookings(mapping.beds24_property_id)
+    except Beds24AuthError as exc:
+        raise HTTPException(status_code=502, detail=f"Beds24 authentication failed: {exc}") from exc
+    except Beds24ApiError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    # This property may have other rooms not mapped to this apartment (e.g.
+    # a KAMM-style multi-room property) - only apply bookings for the exact
+    # room this mapping covers.
+    relevant = [b for b in bookings if b.get("roomId") == mapping.beds24_room_id]
+
+    applied = queued = conflicts = rejected = 0
+    for booking in relevant:
+        event = parse_booking_webhook(session, {"booking": booking})
+        result = apply_beds24_event(session, event)
+        session.commit()
+
+        if result.outcome == Beds24WebhookOutcome.APPLIED:
+            applied += 1
+        elif result.outcome == Beds24WebhookOutcome.QUEUED_FOR_REVIEW:
+            queued += 1
+        elif result.outcome == Beds24WebhookOutcome.CONFLICT:
+            conflicts += 1
+        else:
+            rejected += 1
+
+    return Beds24BackfillOut(
+        bookings_seen=len(relevant),
+        applied=applied,
+        queued_for_review=queued,
+        conflicts=conflicts,
+        rejected=rejected,
+    )

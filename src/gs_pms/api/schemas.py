@@ -324,6 +324,14 @@ class Beds24RoomMappingUpdateIn(BaseModel):
     active: bool | None = None
 
 
+class Beds24BackfillOut(BaseModel):
+    bookings_seen: int
+    applied: int
+    queued_for_review: int
+    conflicts: int
+    rejected: int
+
+
 class SharedInventoryGroupOut(BaseModel):
     id: str
     code: str

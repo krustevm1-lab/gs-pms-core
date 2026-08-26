@@ -117,6 +117,28 @@ class Beds24Client:
                 f"{response.status_code} {response.text}"
             )
 
+    def get_bookings(self, property_id: int) -> list[dict]:
+        """Pulls a property's current bookings directly - used for the
+        one-time backfill when a property is newly connected (bookings
+        imported straight into Beds24 via its own Booking.com import wizard
+        never went through our webhook, so they'd otherwise never appear).
+        Returns raw booking dicts in the same shape as the webhook's
+        "booking" object, one per item, not yet wrapped for
+        parse_booking_webhook - the caller wraps each as {"booking": item}.
+        """
+        response = requests.get(
+            f"{BASE_URL}/bookings",
+            headers=self._headers(),
+            params={"propertyId": property_id, "includeGuests": "true"},
+            timeout=30,
+        )
+        if response.status_code >= 400:
+            raise Beds24ApiError(
+                f"Beds24 get_bookings failed for property {property_id}: "
+                f"{response.status_code} {response.text}"
+            )
+        return response.json().get("data", [])
+
 
 def _find_apartment_id(
     session: Session, property_id: int, room_id: int, unit_id: int | None

@@ -208,6 +208,25 @@ def update_reservation_endpoint(
                 actor=current_user.display_name,
             )
 
+    if "commission" in fields_set:
+        before_commission = reservation.commission
+        reservation.commission = payload.commission
+
+        if before_commission != reservation.commission:
+            record_audit_event(
+                session,
+                action=AuditAction.RESERVATION_UPDATED,
+                entity_type="Reservation",
+                entity_id=reservation.id,
+                summary=(
+                    f"Updated commission on {reservation.channel.value} reservation for "
+                    f"{reservation.apartment.code} ({reservation.check_in} -> {reservation.check_out})."
+                ),
+                before_state=f"commission={before_commission if before_commission is not None else '—'}",
+                after_state=f"commission={reservation.commission if reservation.commission is not None else '—'}",
+                actor=current_user.display_name,
+            )
+
     if "check_in_time" in fields_set or "check_out_time" in fields_set:
         before_in, before_out = reservation.check_in_time, reservation.check_out_time
         if "check_in_time" in fields_set:

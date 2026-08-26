@@ -337,6 +337,27 @@ def test_setting_breakfast_charge_writes_an_audit_entry(client: TestClient):
     assert "breakfast=40" in entry["after_state"]
 
 
+def test_setting_commission_writes_an_audit_entry(client: TestClient):
+    apartment_id = _apartment_id(client, "A5")
+    created = client.post(
+        "/reservations",
+        json={
+            "apartment_id": apartment_id,
+            "channel": "BOOKING",
+            "check_in": "2026-09-10",
+            "check_out": "2026-09-15",
+            "price": 300,
+        },
+    ).json()
+
+    response = client.patch(f"/reservations/{created['id']}", json={"commission": 45.5})
+    assert response.json()["commission"] == "45.5"
+
+    entry = client.get("/audit").json()[0]
+    assert "commission" in entry["summary"].lower()
+    assert "commission=45.5" in entry["after_state"]
+
+
 def test_updating_breakfast_does_not_clear_guest_name(client: TestClient):
     apartment_id = _apartment_id(client, "A5")
     created = client.post(

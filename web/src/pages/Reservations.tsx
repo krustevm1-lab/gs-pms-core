@@ -7,6 +7,7 @@ import {
   getApartments,
   getReservations,
   updateReservationBreakfast,
+  updateReservationCommission,
   updateReservationGuest,
   updateReservationPayment,
 } from "../api";
@@ -56,6 +57,9 @@ export default function Reservations() {
   const [editingBreakfastId, setEditingBreakfastId] = useState<string | null>(null);
   const [breakfastDraft, setBreakfastDraft] = useState("");
   const [savingBreakfastId, setSavingBreakfastId] = useState<string | null>(null);
+  const [editingCommissionId, setEditingCommissionId] = useState<string | null>(null);
+  const [commissionDraft, setCommissionDraft] = useState("");
+  const [savingCommissionId, setSavingCommissionId] = useState<string | null>(null);
 
   const [form, setForm] = useState({
     apartment_id: "",
@@ -198,6 +202,25 @@ export default function Reservations() {
       showToast(err instanceof Error ? err.message : "Could not save.", "error");
     } finally {
       setSavingBreakfastId(null);
+    }
+  }
+
+  function startEditingCommission(r: Reservation) {
+    setEditingCommissionId(r.id);
+    setCommissionDraft(r.commission ?? "");
+  }
+
+  async function saveCommissionEdit(id: string) {
+    setSavingCommissionId(id);
+    try {
+      const updated = await updateReservationCommission(id, commissionDraft ? Number(commissionDraft) : null);
+      setReservations((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
+      setEditingCommissionId(null);
+      showToast("Commission saved.");
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Could not save.", "error");
+    } finally {
+      setSavingCommissionId(null);
     }
   }
 
@@ -429,7 +452,40 @@ export default function Reservations() {
                       <td>{nights}</td>
                       <td>{pricePerNight !== null ? `${pricePerNight.toFixed(2)} ${r.currency ?? ""}`.trim() : "—"}</td>
                       <td>{r.price ? `${r.price} ${r.currency ?? ""}`.trim() : "—"}</td>
-                      <td>{r.commission ? `${r.commission} ${r.currency ?? ""}`.trim() : "—"}</td>
+                      <td>
+                        {editingCommissionId === r.id ? (
+                          <div className="inline-edit-row">
+                            <input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              value={commissionDraft}
+                              onChange={(e) => setCommissionDraft(e.target.value)}
+                              autoFocus
+                            />
+                            <button
+                              className="icon-button"
+                              onClick={() => saveCommissionEdit(r.id)}
+                              disabled={savingCommissionId === r.id}
+                              aria-label="Save"
+                            >
+                              <Check size={13} />
+                            </button>
+                            <button
+                              className="icon-button"
+                              onClick={() => setEditingCommissionId(null)}
+                              aria-label="Cancel edit"
+                            >
+                              <X size={13} />
+                            </button>
+                          </div>
+                        ) : (
+                          <button className="cell-edit-trigger" onClick={() => startEditingCommission(r)}>
+                            {r.commission ?? "—"}
+                            <Pencil size={12} />
+                          </button>
+                        )}
+                      </td>
                       <td>
                         {editingBreakfastId === r.id ? (
                           <div className="inline-edit-row">

@@ -133,6 +133,13 @@ export function updateReservationBreakfast(id: string, breakfast: number | null)
   });
 }
 
+export function updateReservationCommission(id: string, commission: number | null): Promise<Reservation> {
+  return request(`/reservations/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify({ commission }),
+  });
+}
+
 export function getUnmatchedKammItems(): Promise<UnmatchedImportItem[]> {
   return request("/kamm/unmatched");
 }

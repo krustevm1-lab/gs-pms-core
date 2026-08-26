@@ -148,6 +148,12 @@ class ReservationUpdateIn(BaseModel):
     paid: bool | None = None
     amount_paid: decimal.Decimal | None = None
     breakfast: decimal.Decimal | None = None
+    # Booking.com's commission varies per booking (rate plan, promotions,
+    # Genius Program) and its channel-manager API doesn't report the real
+    # figure - confirmed 2026-08-26 by comparing two real reservations
+    # against Booking's own extranet (18.8% and 16.0% of price, not a
+    # fixed rate). Same manual-entry pattern as breakfast for that reason.
+    commission: decimal.Decimal | None = None
     # Manually entered once someone actually tells you the time (see
     # Reservation.check_in_time's docstring) - not from a booking platform.
     check_in_time: datetime.time | None = None

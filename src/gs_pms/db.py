@@ -20,7 +20,12 @@ def get_database_url() -> str:
 def make_engine(url: str | None = None):
     url = url or get_database_url()
     connect_args = {"check_same_thread": False} if url.startswith("sqlite") else {}
-    return create_engine(url, connect_args=connect_args)
+    # pool_pre_ping matters more now than it used to: webhook traffic (Beds24)
+    # arrives sporadically, unlike request-driven traffic that keeps pooled
+    # connections fresh - without this, a connection Neon silently closed
+    # while idle surfaces as "SSL connection has been closed unexpectedly" on
+    # the next use instead of being transparently reconnected.
+    return create_engine(url, connect_args=connect_args, pool_pre_ping=True)
 
 
 def make_session_factory(engine) -> sessionmaker[Session]:

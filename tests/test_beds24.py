@@ -1,0 +1,305 @@
+import os
+
+os.environ.setdefault("GS_PMS_DATABASE_URL", "sqlite:///./.test_gs_pms.db")
+os.environ.setdefault("MANAGER_PASSWORD", "test-password")
+os.environ.setdefault("ADMIN_PASSWORD", "test-password")
+os.environ.setdefault("SESSION_SECRET", "test-secret-not-for-production")
+os.environ["BEDS24_WEBHOOK_SECRET"] = "test-webhook-secret"
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, select
+from sqlalchemy.orm import Session
+from sqlalchemy.pool import StaticPool
+
+from gs_pms.api.deps import get_session
+from gs_pms.app import app
+from gs_pms.channel_manager.base import NormalizedBookingEvent, UnmappedBookingEvent
+from gs_pms.channel_manager.beds24 import parse_booking_webhook
+from gs_pms.db import init_db, make_session_factory
+from gs_pms.domain.enums import Channel, ReservationStatus
+from gs_pms.domain.models import Apartment, Beds24RoomMapping, Reservation, UnmatchedImportItem
+from gs_pms.importers.beds24_import import Beds24WebhookOutcome, apply_beds24_event
+from gs_pms.seed import seed_portfolio, seed_users
+
+
+def _booking_webhook_payload(**overrides) -> dict:
+    booking = {
+        "id": 999001,
+        "propertyId": 349240,
+        "roomId": 720636,
+        "unitId": None,
+        "status": "confirmed",
+        "channel": "booking",
+        "arrival": "2026-11-05",
+        "departure": "2026-11-08",
+        "firstName": "Jane",
+        "lastName": "Doe",
+        "price": 250.50,
+        "commission": 37.58,
+    }
+    booking.update(overrides)
+    return {"timeStamp": "2026-08-24T10:00:00Z", "booking": booking}
+
+
+@pytest.fixture()
+def db_session() -> Session:
+    engine = create_engine("sqlite:///:memory:", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    init_db(engine)
+    factory = make_session_factory(engine)
+
+    with factory() as session:
+        seed_portfolio(session)
+        session.commit()
+
+    with factory() as session:
+        yield session
+
+
+def _g14_apartment_id(session: Session) -> str:
+    apartment = session.execute(select(Apartment).where(Apartment.code == "G14")).scalar_one()
+    return apartment.id
+
+
+def test_parse_webhook_maps_to_apartment_via_mapping_table(db_session: Session):
+    apartment_id = _g14_apartment_id(db_session)
+    db_session.add(
+        Beds24RoomMapping(apartment_id=apartment_id, beds24_property_id=349240, beds24_room_id=720636)
+    )
+    db_session.commit()
+
+    event = parse_booking_webhook(db_session, _booking_webhook_payload())
+
+    assert isinstance(event, NormalizedBookingEvent)
+    assert event.apartment_id == apartment_id
+    assert event.channel == Channel.BOOKING
+    assert event.external_reservation_id == "beds24-999001"
+    assert event.guest_name == "Jane Doe"
+    assert str(event.check_in) == "2026-11-05"
+    assert str(event.check_out) == "2026-11-08"
+    assert event.cancelled is False
+
+
+def test_parse_webhook_unmapped_room_queues_for_review(db_session: Session):
+    event = parse_booking_webhook(db_session, _booking_webhook_payload())
+
+    assert isinstance(event, UnmappedBookingEvent)
+    assert event.channel == Channel.BOOKING
+    assert event.guest_name == "Jane Doe"
+    assert "No Beds24RoomMapping" in event.reason
+
+
+def test_parse_webhook_unrecognized_channel_has_no_channel(db_session: Session):
+    event = parse_booking_webhook(db_session, _booking_webhook_payload(channel="expedia"))
+
+    assert isinstance(event, UnmappedBookingEvent)
+    assert event.channel is None
+
+
+def test_parse_webhook_detects_cancellation(db_session: Session):
+    apartment_id = _g14_apartment_id(db_session)
+    db_session.add(
+        Beds24RoomMapping(apartment_id=apartment_id, beds24_property_id=349240, beds24_room_id=720636)
+    )
+    db_session.commit()
+
+    event = parse_booking_webhook(db_session, _booking_webhook_payload(status="cancelled"))
+
+    assert isinstance(event, NormalizedBookingEvent)
+    assert event.cancelled is True
+
+
+def test_apply_normalized_event_creates_reservation(db_session: Session):
+    apartment_id = _g14_apartment_id(db_session)
+    db_session.add(
+        Beds24RoomMapping(apartment_id=apartment_id, beds24_property_id=349240, beds24_room_id=720636)
+    )
+    db_session.commit()
+
+    event = parse_booking_webhook(db_session, _booking_webhook_payload())
+    result = apply_beds24_event(db_session, event)
+    db_session.commit()
+
+    assert result.outcome == Beds24WebhookOutcome.APPLIED
+    assert result.reservation is not None
+    assert result.reservation.status == ReservationStatus.ACTIVE
+
+    stored = db_session.get(Reservation, result.reservation.id)
+    assert stored.apartment_id == apartment_id
+    assert float(stored.price) == pytest.approx(250.50)
+
+
+def test_apply_unmapped_event_creates_queue_item(db_session: Session):
+    event = parse_booking_webhook(db_session, _booking_webhook_payload())
+    result = apply_beds24_event(db_session, event)
+    db_session.commit()
+
+    assert result.outcome == Beds24WebhookOutcome.QUEUED_FOR_REVIEW
+    assert result.queue_item is not None
+
+    stored = db_session.get(UnmatchedImportItem, result.queue_item.id)
+    assert stored.external_reservation_id == "beds24-999001"
+    assert stored.guest_name == "Jane Doe"
+
+
+def test_apply_second_webhook_for_same_booking_updates_not_duplicates(db_session: Session):
+    apartment_id = _g14_apartment_id(db_session)
+    db_session.add(
+        Beds24RoomMapping(apartment_id=apartment_id, beds24_property_id=349240, beds24_room_id=720636)
+    )
+    db_session.commit()
+
+    first = apply_beds24_event(db_session, parse_booking_webhook(db_session, _booking_webhook_payload()))
+    db_session.commit()
+
+    second = apply_beds24_event(
+        db_session,
+        parse_booking_webhook(db_session, _booking_webhook_payload(price=300.00)),
+    )
+    db_session.commit()
+
+    assert first.reservation.id == second.reservation.id
+    reservations = db_session.execute(
+        select(Reservation).where(Reservation.apartment_id == apartment_id)
+    ).scalars().all()
+    assert len(reservations) == 1
+    assert float(reservations[0].price) == pytest.approx(300.00)
+
+
+@pytest.fixture()
+def client():
+    engine = create_engine(
+        "sqlite:///:memory:",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    init_db(engine)
+    factory = make_session_factory(engine)
+
+    with factory() as session:
+        seed_portfolio(session)
+        seed_users(session)
+        session.commit()
+
+    def override_get_session():
+        with factory() as session:
+            yield session
+
+    app.dependency_overrides[get_session] = override_get_session
+
+    with TestClient(app) as test_client:
+        test_client.post("/auth/login", json={"username": "admin", "password": "test-password"})
+        yield test_client
+
+    app.dependency_overrides.clear()
+
+
+def test_webhook_rejects_missing_secret(client: TestClient):
+    anon = TestClient(app)
+    with anon:
+        response = anon.post("/webhooks/beds24/bookings", json=_booking_webhook_payload())
+
+    assert response.status_code == 401
+
+
+def test_webhook_rejects_wrong_secret(client: TestClient):
+    anon = TestClient(app)
+    with anon:
+        response = anon.post(
+            "/webhooks/beds24/bookings",
+            json=_booking_webhook_payload(),
+            headers={"X-Beds24-Secret": "wrong-secret"},
+        )
+
+    assert response.status_code == 401
+
+
+def test_webhook_accepts_correct_secret_and_queues_unmapped_booking(client: TestClient):
+    anon = TestClient(app)
+    with anon:
+        response = anon.post(
+            "/webhooks/beds24/bookings",
+            json=_booking_webhook_payload(),
+            headers={"X-Beds24-Secret": "test-webhook-secret"},
+        )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["processed"] is True
+    assert body["outcome"] == "QUEUED_FOR_REVIEW"
+
+    queue = client.get("/kamm/unmatched").json()
+    assert any(item["external_reservation_id"] == "beds24-999001" for item in queue)
+
+
+def test_webhook_records_a_sync_run(client: TestClient):
+    anon = TestClient(app)
+    with anon:
+        anon.post(
+            "/webhooks/beds24/bookings",
+            json=_booking_webhook_payload(),
+            headers={"X-Beds24-Secret": "test-webhook-secret"},
+        )
+
+    runs = client.get("/sync-runs").json()
+    assert any(r["job_type"] == "BEDS24_WEBHOOK" for r in runs)
+
+
+def test_create_and_list_beds24_mapping(client: TestClient):
+    apartments = client.get("/apartments").json()
+    g14 = next(a for a in apartments if a["code"] == "G14")
+
+    create_response = client.post(
+        "/beds24-mappings",
+        json={"apartment_id": g14["id"], "beds24_property_id": 349240, "beds24_room_id": 720636},
+    )
+    assert create_response.status_code == 201
+    assert create_response.json()["apartment_code"] == "G14"
+
+    mappings = client.get("/beds24-mappings").json()
+    assert any(m["apartment_id"] == g14["id"] for m in mappings)
+
+
+def test_duplicate_mapping_for_same_apartment_is_refused(client: TestClient):
+    apartments = client.get("/apartments").json()
+    g14 = next(a for a in apartments if a["code"] == "G14")
+
+    client.post(
+        "/beds24-mappings",
+        json={"apartment_id": g14["id"], "beds24_property_id": 349240, "beds24_room_id": 720636},
+    )
+    response = client.post(
+        "/beds24-mappings",
+        json={"apartment_id": g14["id"], "beds24_property_id": 349240, "beds24_room_id": 720636},
+    )
+
+    assert response.status_code == 409
+
+
+def test_update_mapping_can_clear_unit_id(client: TestClient):
+    apartments = client.get("/apartments").json()
+    g2 = next(a for a in apartments if a["code"] == "G2")
+
+    created = client.post(
+        "/beds24-mappings",
+        json={
+            "apartment_id": g2["id"],
+            "beds24_property_id": 349241,
+            "beds24_room_id": 720637,
+            "beds24_unit_id": 1,
+        },
+    ).json()
+    assert created["beds24_unit_id"] == 1
+
+    updated = client.patch(f"/beds24-mappings/{created['id']}", json={"beds24_unit_id": None})
+    assert updated.status_code == 200
+    assert updated.json()["beds24_unit_id"] is None
+
+
+def test_beds24_mappings_require_admin(client: TestClient):
+    manager = TestClient(app)
+    with manager:
+        manager.post("/auth/login", json={"username": "manager", "password": "test-password"})
+        response = manager.get("/beds24-mappings")
+
+    assert response.status_code == 403

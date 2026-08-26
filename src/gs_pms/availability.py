@@ -225,14 +225,25 @@ def upsert_reservation_from_external(
         cancel_reservation(session, existing, reason="Cancelled upstream by source channel.")
         return existing, SyncAction.CANCELLED
 
-    unchanged = (
-        existing.apartment_id == apartment_id
-        and existing.check_in == check_in
-        and existing.check_out == check_out
-        and existing.status == ReservationStatus.ACTIVE
+    def _differs(new_value, current_value) -> bool:
+        # A source only re-sends a field when it actually knows the value
+        # (see the None-guarded writes below) - None here means "source is
+        # silent on this field this time", not "clear it", so it can never
+        # count as a change on its own.
+        return new_value is not None and new_value != current_value
+
+    changed = (
+        existing.apartment_id != apartment_id
+        or existing.check_in != check_in
+        or existing.check_out != check_out
+        or existing.status != ReservationStatus.ACTIVE
+        or _differs(guest_id, existing.guest_id)
+        or _differs(price, existing.price)
+        or _differs(commission, existing.commission)
+        or _differs(currency, existing.currency)
     )
 
-    if unchanged:
+    if not changed:
         return existing, SyncAction.NO_CHANGE
 
     if existing.apartment_id != apartment_id or existing.check_in != check_in or existing.check_out != check_out:

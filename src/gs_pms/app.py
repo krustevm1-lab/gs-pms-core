@@ -18,6 +18,8 @@ from gs_pms.api.routers import (  # noqa: E402
     apartments,
     audit,
     auth,
+    beds24_mappings,
+    beds24_webhook,
     booking,
     booking_requests,
     calendar_export,
@@ -90,6 +92,10 @@ app.include_router(booking.router)
 # link with an HMAC token baked in (housekeeping.cleaner_token). See
 # housekeeping_cleaner.py's module docstring.
 app.include_router(housekeeping_cleaner.router)
+# Public by design - Beds24's server posts here directly and can't carry a
+# staff session cookie; a static shared-secret header gates it instead (see
+# beds24_webhook.py's module docstring).
+app.include_router(beds24_webhook.router)
 
 _protected = [Depends(require_active_session)]
 # Admin-only: the technical/system-config surface (feed URLs, sync history,
@@ -107,6 +113,7 @@ app.include_router(housekeeping.router, dependencies=_protected)
 app.include_router(audit.router, dependencies=_admin_only)
 app.include_router(shared_queue.router, dependencies=_protected)
 app.include_router(channel_listings.router, dependencies=_admin_only)
+app.include_router(beds24_mappings.router, dependencies=_admin_only)
 app.include_router(shared_groups.router, dependencies=_admin_only)
 app.include_router(gmail_sync.router, dependencies=_protected)
 app.include_router(oversight.router, dependencies=_admin_only)

@@ -299,6 +299,31 @@ class ChannelListingUpdateIn(BaseModel):
     active: bool | None = None
 
 
+class Beds24RoomMappingOut(BaseModel):
+    id: str
+    apartment_id: str
+    apartment_code: str
+    beds24_property_id: int
+    beds24_room_id: int
+    beds24_unit_id: int | None
+    active: bool
+
+
+class Beds24RoomMappingCreateIn(BaseModel):
+    apartment_id: str
+    beds24_property_id: int
+    beds24_room_id: int
+    beds24_unit_id: int | None = None
+    active: bool = True
+
+
+class Beds24RoomMappingUpdateIn(BaseModel):
+    beds24_property_id: int | None = None
+    beds24_room_id: int | None = None
+    beds24_unit_id: int | None = None
+    active: bool | None = None
+
+
 class SharedInventoryGroupOut(BaseModel):
     id: str
     code: str

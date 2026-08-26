@@ -139,6 +139,30 @@ class ChannelListing(Base):
     apartment: Mapped[Apartment] = relationship(back_populates="channel_listings")
 
 
+class Beds24RoomMapping(Base):
+    """Which Beds24 property/room/unit fulfills a given physical apartment.
+
+    beds24_unit_id is only set for a shared multi-unit room type (Beds24's
+    "qty > 1" rooms, e.g. G2/G6 sharing one room type as unit 1 vs unit 2) -
+    null for a plain 1:1 room, matching how Beds24's own booking payload
+    reports unitId.
+    """
+
+    __tablename__ = "beds24_room_mappings"
+    __table_args__ = (
+        UniqueConstraint("apartment_id", name="uq_beds24_mapping_apartment"),
+    )
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=_uuid)
+    apartment_id: Mapped[str] = mapped_column(ForeignKey("apartments.id"))
+    beds24_property_id: Mapped[int] = mapped_column(Integer)
+    beds24_room_id: Mapped[int] = mapped_column(Integer)
+    beds24_unit_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    active: Mapped[bool] = mapped_column(default=True)
+
+    apartment: Mapped[Apartment] = relationship()
+
+
 class Guest(Base):
     __tablename__ = "guests"
 

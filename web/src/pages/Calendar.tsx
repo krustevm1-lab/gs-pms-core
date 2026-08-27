@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Loader2, RotateCcw, Save } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2, RotateCcw, Save, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import {
   getApartments,
@@ -8,6 +8,7 @@ import {
   resolveUnmatchedKammItem,
   updateReservationGuest,
 } from "../api";
+import mascot from "../assets/mascot.png";
 import { useToast } from "../toast";
 import type { Apartment, Reservation, UnmatchedImportItem } from "../types";
 
@@ -46,6 +47,12 @@ function todayISO(): string {
 function nightsBetween(checkIn: string, checkOut: string): number {
   const ms = new Date(checkOut).getTime() - new Date(checkIn).getTime();
   return Math.round(ms / (1000 * 60 * 60 * 24));
+}
+
+function addDaysISO(dateStr: string, delta: number): string {
+  const d = new Date(dateStr);
+  d.setDate(d.getDate() + delta);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
 function shiftMonth(monthKey: string, delta: number): string {
@@ -89,6 +96,12 @@ export default function Calendar() {
   const [pendingItems, setPendingItems] = useState<UnmatchedImportItem[]>([]);
   const [activeItemId, setActiveItemId] = useState<string | null>(null);
   const [placing, setPlacing] = useState(false);
+  const [lastPlaced, setLastPlaced] = useState<{
+    reservationId: string;
+    guestName: string;
+    apartmentCode: string;
+  } | null>(null);
+  const [undoing, setUndoing] = useState(false);
 
   useEffect(() => {
     getApartments().then(setApartments);
@@ -125,6 +138,7 @@ export default function Calendar() {
 
   const activeItem = pendingItems.find((i) => i.id === activeItemId) ?? null;
   const candidateCodes = activeItem?.room_type_label ? KAMM_ROOM_TYPE_APARTMENTS[activeItem.room_type_label] : undefined;
+  const lastNightDate = activeItem?.check_out ? addDaysISO(activeItem.check_out, -1) : null;
 
   function startPlacing(item: UnmatchedImportItem) {
     setActiveItemId(item.id);
@@ -146,7 +160,7 @@ export default function Calendar() {
 
     setPlacing(true);
     try {
-      await resolveUnmatchedKammItem(activeItem.id, {
+      const resolved = await resolveUnmatchedKammItem(activeItem.id, {
         apartment_id: apartment.id,
         check_in: activeItem.check_in,
         check_out: activeItem.check_out,
@@ -155,10 +169,33 @@ export default function Calendar() {
       setActiveItemId(null);
       await Promise.all([loadReservations(), loadPendingItems()]);
       showToast(`Placed ${activeItem.guest_name ?? "reservation"} in ${apartment.code}.`);
+      if (resolved.resolved_reservation_id) {
+        setLastPlaced({
+          reservationId: resolved.resolved_reservation_id,
+          guestName: activeItem.guest_name ?? "this reservation",
+          apartmentCode: apartment.code,
+        });
+      }
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Could not place this reservation.", "error");
     } finally {
       setPlacing(false);
+    }
+  }
+
+  async function handleUndoLastPlaced() {
+    if (!lastPlaced) return;
+    setUndoing(true);
+    try {
+      await reopenReservationForReview(lastPlaced.reservationId);
+      await loadReservations();
+      loadPendingItems();
+      showToast(`${lastPlaced.guestName} returned to the review queue.`);
+      setLastPlaced(null);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Could not undo this placement.", "error");
+    } finally {
+      setUndoing(false);
     }
   }
 
@@ -275,29 +312,45 @@ export default function Calendar() {
       </section>
 
       {pendingItems.length > 0 && (
-        <section className="card">
-          <p className="eyebrow">Beds24 · pending placement ({pendingItems.length})</p>
-          {pendingItems.map((item) => (
-            <div key={item.id} className="row-between pending-placement-row">
-              <span>
-                {item.guest_name ?? "Guest unknown"} · {item.room_type_label} · {item.check_in} → {item.check_out}
-              </span>
-              <button
-                className="secondary"
-                onClick={() => (activeItemId === item.id ? setActiveItemId(null) : startPlacing(item))}
-                disabled={placing}
-              >
-                {activeItemId === item.id ? "Cancel" : "Place"}
-              </button>
+        <div className="pending-panel">
+          <img src={mascot} alt="" className="pending-panel-mascot" aria-hidden="true" />
+          <div className="pending-panel-body">
+            <p className="pending-panel-title">Beds24 pending placement · {pendingItems.length}</p>
+            <div className="chip-row">
+              {pendingItems.map((item) => (
+                <button
+                  key={item.id}
+                  className={`pending-chip${activeItemId === item.id ? " pending-chip-active" : ""}`}
+                  onClick={() => (activeItemId === item.id ? setActiveItemId(null) : startPlacing(item))}
+                  disabled={placing}
+                >
+                  {item.guest_name ?? "Guest unknown"} · {item.room_type_label} · {item.check_in} → {item.check_out}
+                </button>
+              ))}
             </div>
-          ))}
-          {activeItem && (
-            <p className="subtitle" style={{ marginTop: 8 }}>
-              Click a highlighted apartment below for {activeItem.check_in} → {activeItem.check_out}. Green =
-              usual room type, yellow = a different KAMM apartment (in case the usual one is full).
-            </p>
-          )}
-        </section>
+            {activeItem && (
+              <p className="pending-panel-hint">
+                Click a highlighted apartment for {activeItem.check_in} → {activeItem.check_out} — green is the
+                usual room type, yellow is another KAMM apartment (if the usual one's full).
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+
+      {lastPlaced && (
+        <div className="pending-panel pending-undo-banner">
+          <p className="pending-panel-title" style={{ margin: 0 }}>
+            Placed {lastPlaced.guestName} in {lastPlaced.apartmentCode}.
+          </p>
+          <button className="secondary" onClick={handleUndoLastPlaced} disabled={undoing}>
+            {undoing ? <Loader2 size={14} className="spin" /> : <RotateCcw size={14} />}
+            Undo
+          </button>
+          <button className="icon-button" onClick={() => setLastPlaced(null)} aria-label="Dismiss">
+            <X size={14} />
+          </button>
+        </div>
       )}
 
       {error && <p className="error">{error}</p>}
@@ -357,18 +410,12 @@ export default function Calendar() {
                       day.date < activeItem.check_out &&
                       KAMM_ORDER.includes(a.code);
                     const role = inRange ? (candidateCodes?.includes(a.code) ? "candidate" : "alt") : null;
+                    const isFirstNight = role && day.date === activeItem?.check_in;
+                    const isLastNight = role && day.date === lastNightDate;
                     return (
                       <td
                         key={a.id}
-                        className={(reservation ? "occupied" : "free") + dividerClass + (role ? ` placement-${role}` : "")}
-                        onClick={role ? () => handlePlacementClick(a, role === "alt") : undefined}
-                        title={
-                          role === "candidate"
-                            ? `Place here (${a.code})`
-                            : role === "alt"
-                              ? `Place here (${a.code}) - different room type than booked`
-                              : undefined
-                        }
+                        className={(reservation ? "occupied" : "free") + dividerClass + (role ? " has-placement" : "")}
                       >
                         {reservation && (
                           <button
@@ -377,6 +424,26 @@ export default function Calendar() {
                             title={`${reservation.guest_name ?? reservation.channel} · ${reservation.check_in} → ${reservation.check_out}`}
                           >
                             {reservation.guest_name ?? reservation.channel[0]}
+                          </button>
+                        )}
+                        {role && (
+                          <button
+                            className={[
+                              "placement-chip",
+                              `placement-chip-${role}`,
+                              isFirstNight && "placement-chip-start",
+                              isLastNight && "placement-chip-end",
+                            ]
+                              .filter(Boolean)
+                              .join(" ")}
+                            onClick={() => handlePlacementClick(a, role === "alt")}
+                            title={
+                              role === "candidate"
+                                ? `Place here (${a.code})`
+                                : `Place here (${a.code}) - different room type than booked`
+                            }
+                          >
+                            {isFirstNight ? "Place" : ""}
                           </button>
                         )}
                       </td>
@@ -437,7 +504,11 @@ export default function Calendar() {
               </div>
             </label>
 
-            {selected.status === "ACTIVE" && selected.channel !== "DIRECT" && (
+            {/* No longer gated on channel !== "DIRECT" - a Beds24-resolved
+                reservation can be DIRECT-channel too, so eligibility is
+                whatever the backend decides (it 400s cleanly, caught below,
+                if this reservation never came from a queue item). */}
+            {selected.status === "ACTIVE" && (
               <button
                 className="secondary"
                 onClick={handleReopenForReview}

@@ -181,6 +181,7 @@ class UnmatchedImportItemOut(BaseModel):
     currency: str | None
     reason: str | None
     status: ImportItemStatus
+    resolved_reservation_id: str | None
     created_at: datetime.datetime
 
 

@@ -100,6 +100,7 @@ export type UnmatchedImportItem = {
   currency: string | null;
   reason: string | null;
   status: ImportItemStatus;
+  resolved_reservation_id: string | null;
   created_at: string;
 };
 

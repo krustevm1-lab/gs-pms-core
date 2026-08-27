@@ -56,3 +56,4 @@ class UnmappedBookingEvent:
     price: decimal.Decimal | None = None
     commission: decimal.Decimal | None = None
     currency: str | None = None
+    room_type_label: str | None = None

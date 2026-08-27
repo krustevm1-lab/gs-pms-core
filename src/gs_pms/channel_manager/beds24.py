@@ -43,6 +43,17 @@ _CHANNEL_MAP = {
 
 _CANCELLED_STATUSES = {"cancelled"}
 
+# KAMM's three GoldenSands Apartments (property 350269) room types, fixed and
+# hardcoded like KAMM_CODES on the frontend - Beds24's own "units" for these
+# aren't named/tied to a physical apartment (confirmed empty "Unit Names" in
+# Beds24's Rooms > Setup), so this is only enough to narrow "which apartment"
+# down to the right subset for a human to pick from, never to auto-resolve.
+_KAMM_ROOM_LABELS = {
+    722630: "One-Bedroom Apartment",
+    722631: "Love Apartment",
+    722632: "Presidential Top Floor Apartment",
+}
+
 
 class Beds24AuthError(Exception):
     pass
@@ -217,6 +228,7 @@ def parse_booking_webhook(
             guest_name=guest_name,
             price=decimal.Decimal(str(price)) if price is not None else None,
             commission=decimal.Decimal(str(commission)) if commission is not None else None,
+            room_type_label=_KAMM_ROOM_LABELS.get(room_id),
         )
 
     if not arrival or not departure:

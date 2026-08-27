@@ -1,8 +1,15 @@
 import { ChevronLeft, ChevronRight, Loader2, RotateCcw, Save } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { getApartments, getReservations, reopenReservationForReview, updateReservationGuest } from "../api";
+import {
+  getApartments,
+  getReservations,
+  getUnmatchedKammItems,
+  reopenReservationForReview,
+  resolveUnmatchedKammItem,
+  updateReservationGuest,
+} from "../api";
 import { useToast } from "../toast";
-import type { Apartment, Reservation } from "../types";
+import type { Apartment, Reservation, UnmatchedImportItem } from "../types";
 
 const WEEKDAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -11,6 +18,16 @@ const WEEKDAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 // code, which doesn't match how these are laid out on paper/in Sheets).
 const AMM_ORDER = ["7065", "C22", "C26", "G2", "G6", "G14", "A2", "A5", "A54", "A61", "A87"];
 const KAMM_ORDER = ["76", "77", "78", "92", "28", "29"];
+
+// Which physical apartments a Beds24 KAMM room type actually covers - kept
+// in sync with the same mapping in KammReview.tsx. Love and Presidential are
+// the same 4 apartments marketed under two listing names (see
+// gs-pms-kamm-quantities-decision memory), so both map to the same set.
+const KAMM_ROOM_TYPE_APARTMENTS: Record<string, string[]> = {
+  "One-Bedroom Apartment": ["28", "29"],
+  "Love Apartment": ["76", "77", "78", "92"],
+  "Presidential Top Floor Apartment": ["76", "77", "78", "92"],
+};
 
 function pad(n: number) {
   return String(n).padStart(2, "0");
@@ -69,22 +86,81 @@ export default function Calendar() {
   const [savingGuest, setSavingGuest] = useState(false);
   const [reopening, setReopening] = useState(false);
 
+  const [pendingItems, setPendingItems] = useState<UnmatchedImportItem[]>([]);
+  const [activeItemId, setActiveItemId] = useState<string | null>(null);
+  const [placing, setPlacing] = useState(false);
+
   useEffect(() => {
     getApartments().then(setApartments);
   }, []);
 
-  useEffect(() => {
+  function loadReservations() {
     setLoading(true);
     setError("");
 
     const fromDate = `${monthKey}-01`;
     const toDate = `${shiftMonth(monthKey, 1)}-01`;
 
-    getReservations({ fromDate, toDate })
+    return getReservations({ fromDate, toDate })
       .then(setReservations)
       .catch((err) => setError(err instanceof Error ? err.message : "Failed to load calendar."))
       .finally(() => setLoading(false));
+  }
+
+  useEffect(() => {
+    loadReservations();
   }, [monthKey]);
+
+  function loadPendingItems() {
+    // Only Beds24 KAMM webhook items qualify for calendar placement - they're
+    // the only ones with both a known room type (to narrow which apartments)
+    // and known dates already. Everything else (undated Gmail notifications,
+    // Airbnb-only items that could be any apartment) stays in KAMM Review.
+    getUnmatchedKammItems().then((items) =>
+      setPendingItems(items.filter((i) => i.room_type_label && i.check_in && i.check_out)),
+    );
+  }
+
+  useEffect(loadPendingItems, []);
+
+  const activeItem = pendingItems.find((i) => i.id === activeItemId) ?? null;
+  const candidateCodes = activeItem?.room_type_label ? KAMM_ROOM_TYPE_APARTMENTS[activeItem.room_type_label] : undefined;
+
+  function startPlacing(item: UnmatchedImportItem) {
+    setActiveItemId(item.id);
+    if (item.check_in && item.check_in.slice(0, 7) !== monthKey) {
+      setMonthKey(item.check_in.slice(0, 7));
+    }
+  }
+
+  async function handlePlacementClick(apartment: Apartment, isOverride: boolean) {
+    if (!activeItem || !activeItem.check_in || !activeItem.check_out) return;
+
+    if (isOverride) {
+      const proceed = window.confirm(
+        `${apartment.code} isn't the usual apartment for "${activeItem.room_type_label}" - ` +
+          "this booked category is presumably full for these dates. Assign here anyway?",
+      );
+      if (!proceed) return;
+    }
+
+    setPlacing(true);
+    try {
+      await resolveUnmatchedKammItem(activeItem.id, {
+        apartment_id: apartment.id,
+        check_in: activeItem.check_in,
+        check_out: activeItem.check_out,
+        guest_name: activeItem.guest_name,
+      });
+      setActiveItemId(null);
+      await Promise.all([loadReservations(), loadPendingItems()]);
+      showToast(`Placed ${activeItem.guest_name ?? "reservation"} in ${apartment.code}.`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Could not place this reservation.", "error");
+    } finally {
+      setPlacing(false);
+    }
+  }
 
   useEffect(() => {
     setGuestDraft(selected?.guest_name ?? "");
@@ -198,6 +274,32 @@ export default function Calendar() {
         </div>
       </section>
 
+      {pendingItems.length > 0 && (
+        <section className="card">
+          <p className="eyebrow">Beds24 · pending placement ({pendingItems.length})</p>
+          {pendingItems.map((item) => (
+            <div key={item.id} className="row-between pending-placement-row">
+              <span>
+                {item.guest_name ?? "Guest unknown"} · {item.room_type_label} · {item.check_in} → {item.check_out}
+              </span>
+              <button
+                className="secondary"
+                onClick={() => (activeItemId === item.id ? setActiveItemId(null) : startPlacing(item))}
+                disabled={placing}
+              >
+                {activeItemId === item.id ? "Cancel" : "Place"}
+              </button>
+            </div>
+          ))}
+          {activeItem && (
+            <p className="subtitle" style={{ marginTop: 8 }}>
+              Click a highlighted apartment below for {activeItem.check_in} → {activeItem.check_out}. Green =
+              usual room type, yellow = a different KAMM apartment (in case the usual one is full).
+            </p>
+          )}
+        </section>
+      )}
+
       {error && <p className="error">{error}</p>}
 
       {loading ? (
@@ -243,8 +345,31 @@ export default function Calendar() {
                   {orderedApartments.map((a, index) => {
                     const reservation = occupancy.get(`${day.date}|${a.id}`);
                     const dividerClass = showDivider && index === dividerIndex ? " calendar-group-divider" : "";
+                    // Only free KAMM cells within the active item's stay range are
+                    // placement targets - an occupied cell already shows why it's
+                    // unavailable via its existing reservation block, so it's left
+                    // untouched rather than getting a second "blocked" treatment.
+                    const inRange =
+                      !reservation &&
+                      activeItem?.check_in &&
+                      activeItem?.check_out &&
+                      day.date >= activeItem.check_in &&
+                      day.date < activeItem.check_out &&
+                      KAMM_ORDER.includes(a.code);
+                    const role = inRange ? (candidateCodes?.includes(a.code) ? "candidate" : "alt") : null;
                     return (
-                      <td key={a.id} className={(reservation ? "occupied" : "free") + dividerClass}>
+                      <td
+                        key={a.id}
+                        className={(reservation ? "occupied" : "free") + dividerClass + (role ? ` placement-${role}` : "")}
+                        onClick={role ? () => handlePlacementClick(a, role === "alt") : undefined}
+                        title={
+                          role === "candidate"
+                            ? `Place here (${a.code})`
+                            : role === "alt"
+                              ? `Place here (${a.code}) - different room type than booked`
+                              : undefined
+                        }
+                      >
                         {reservation && (
                           <button
                             className={`occupancy-block legend-${reservation.channel}`}

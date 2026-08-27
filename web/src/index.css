@@ -1713,6 +1713,38 @@ a:has(> .stat-card) {
   color: #fff;
 }
 
+/* Calendar-based placement for a pending Beds24 KAMM item - candidate is the
+   room type actually booked, alt is a same-property substitute for when the
+   candidate apartments are full. Both are click targets. */
+.calendar-table td.placement-candidate,
+.calendar-table td.placement-alt {
+  cursor: pointer;
+}
+
+.calendar-table td.placement-candidate {
+  background: color-mix(in srgb, var(--status-good) 22%, var(--surface));
+}
+
+.calendar-table td.placement-candidate:hover {
+  background: color-mix(in srgb, var(--status-good) 38%, var(--surface));
+}
+
+.calendar-table td.placement-alt {
+  background: color-mix(in srgb, var(--status-warning) 22%, var(--surface));
+}
+
+.calendar-table td.placement-alt:hover {
+  background: color-mix(in srgb, var(--status-warning) 38%, var(--surface));
+}
+
+.pending-placement-row {
+  padding: 6px 0;
+}
+
+.pending-placement-row:not(:last-child) {
+  border-bottom: 1px solid var(--border);
+}
+
 /* Modal */
 
 .modal-backdrop {

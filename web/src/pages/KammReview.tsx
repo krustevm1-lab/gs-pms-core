@@ -16,6 +16,17 @@ import type { Apartment, GmailSyncResult, UnmatchedImportItem } from "../types";
 
 const KAMM_CODES = ["76", "77", "78", "92", "28", "29"];
 
+// Which physical apartments a Beds24 KAMM room type actually covers - Love
+// and Presidential are the same 4 apartments marketed under two listing
+// names (see gs-pms-kamm-quantities-decision memory), so both map to the
+// same set. Only narrows the picker; the exact apartment is still a human
+// call.
+const KAMM_ROOM_TYPE_APARTMENTS: Record<string, string[]> = {
+  "One-Bedroom Apartment": ["28", "29"],
+  "Love Apartment": ["76", "77", "78", "92"],
+  "Presidential Top Floor Apartment": ["76", "77", "78", "92"],
+};
+
 type Draft = { apartment_id: string; check_in: string; check_out: string; guest_name: string };
 
 export default function KammReview() {
@@ -57,6 +68,12 @@ export default function KammReview() {
   useEffect(refresh, []);
 
   function apartmentsFor(item: UnmatchedImportItem): Apartment[] {
+    // A Beds24 webhook item knows its exact KAMM room type, so it narrows
+    // straight to the 2 or 4 real candidate apartments.
+    const roomTypeCodes = item.room_type_label ? KAMM_ROOM_TYPE_APARTMENTS[item.room_type_label] : undefined;
+    if (roomTypeCodes) {
+      return apartments.filter((a) => roomTypeCodes.includes(a.code));
+    }
     // KAMM's Booking notification is only ever for the KAMM property; an Airbnb-only
     // booking could belong to any apartment, so it isn't restricted the same way.
     if (item.channel === "BOOKING") {
@@ -208,12 +225,19 @@ export default function KammReview() {
             <section className="card" key={item.id}>
               <div className="row-between">
                 <div>
-                  <p className="eyebrow">{item.channel === "BOOKING" ? "KAMM · Booking" : "Airbnb · confirmation email"}</p>
+                  <p className="eyebrow">
+                    {item.external_reservation_id.startsWith("beds24-")
+                      ? "Beds24 · webhook"
+                      : item.channel === "BOOKING"
+                        ? "KAMM · Booking"
+                        : "Airbnb · confirmation email"}
+                  </p>
                   <strong>Reservation {item.external_reservation_id}</strong>
                   <span className="pill pill-pending" style={{ marginLeft: 8 }}>
                     PENDING
                   </span>
                   <p className="subtitle">{item.reason}</p>
+                  {item.room_type_label && <p className="subtitle">Room type: {item.room_type_label}</p>}
                   {(item.guest_name || item.price || item.commission) && (
                     <p className="subtitle">
                       {item.guest_name && `Guest: ${item.guest_name}`}

@@ -271,6 +271,7 @@ def _queue_for_review(session: Session, event: UnmappedBookingEvent) -> Beds24We
         existing.guest_name = event.guest_name or existing.guest_name
         existing.price = event.price or existing.price
         existing.commission = event.commission or existing.commission
+        existing.room_type_label = event.room_type_label or existing.room_type_label
         existing.reason = event.reason
         session.flush()
         return Beds24WebhookResult(
@@ -283,6 +284,7 @@ def _queue_for_review(session: Session, event: UnmappedBookingEvent) -> Beds24We
         check_in=event.check_in,
         check_out=event.check_out,
         guest_name=event.guest_name,
+        room_type_label=event.room_type_label,
         price=event.price,
         commission=event.commission,
         currency=event.currency,

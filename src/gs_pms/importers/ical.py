@@ -156,6 +156,37 @@ def sync_ical_feed(
 
         seen_external_ids.add(event.uid)
 
+        # Cross-apartment UID collision guard - confirmed 2026-08-27 that
+        # Airbnb can export the exact same reservation UID onto more than one
+        # of a host's own listings (apartments 7065 and A5), even when the
+        # two apartments are genuinely unrelated (not a shared-inventory pair
+        # like G2/G6). Left unchecked, upsert_reservation_from_external's own
+        # apartment-reassignment (correct for its other callers, e.g. Beds24
+        # carving a placeholder) would silently ping-pong this reservation
+        # back and forth between apartments every sync cycle, whichever
+        # listing's feed happens to sync last "winning" - exactly what
+        # erased apartment 7065's real stay before this fix. Detected here
+        # rather than in upsert_reservation_from_external itself, since that
+        # function's other callers rely on it reassigning an apartment when
+        # they do mean it.
+        existing_elsewhere = session.execute(
+            select(Reservation).where(
+                Reservation.channel == channel_listing.channel,
+                Reservation.external_reservation_id == event.uid,
+                Reservation.apartment_id != channel_listing.apartment_id,
+                Reservation.status == ReservationStatus.ACTIVE,
+            )
+        ).scalar_one_or_none()
+
+        if existing_elsewhere is not None and not event.cancelled:
+            result.warnings.append(
+                f"Event {event.uid} ({event.check_in} -> {event.check_out}) is already an active "
+                f"reservation on a different apartment ({existing_elsewhere.apartment_id}) - the "
+                "source may be exporting the same booking onto more than one listing. Left as-is; "
+                "confirm the correct apartment manually before touching either record."
+            )
+            continue
+
         try:
             _, action = upsert_reservation_from_external(
                 session,

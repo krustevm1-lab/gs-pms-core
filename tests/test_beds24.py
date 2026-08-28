@@ -684,6 +684,38 @@ def test_health_check_flags_a_missing_booking(db_session: Session, monkeypatch):
     assert "Viktoriia Deligurska" in result.missing[0]
 
 
+def test_health_check_matches_a_beds24_booking_recorded_under_a_different_id(db_session: Session, monkeypatch):
+    # e.g. the iCal feed created this reservation first and Beds24 only
+    # confirmed/enriched it later, keeping the iCal UID as its
+    # external_reservation_id rather than the Beds24 booking id.
+    mapping = _health_check_mapping(db_session)
+    db_session.add(
+        Reservation(
+            apartment_id=mapping.apartment_id,
+            channel=Channel.AIRBNB,
+            external_reservation_id="some-airbnb-ical-uid@airbnb.com",
+            check_in=date_type(2026, 8, 29),
+            check_out=date_type(2026, 8, 30),
+            status=ReservationStatus.ACTIVE,
+        )
+    )
+    db_session.commit()
+
+    import gs_pms.beds24_health as beds24_health
+
+    monkeypatch.setattr(
+        beds24_health,
+        "Beds24Client",
+        lambda: _FakeBeds24Client(
+            [{"id": 92079406, "status": "confirmed", "arrival": "2026-08-29", "departure": "2026-08-30"}]
+        ),
+    )
+
+    result = beds24_health.check_beds24_property_health(db_session, mapping)
+
+    assert result.missing == []
+
+
 def test_health_check_ignores_cancelled_bookings(db_session: Session, monkeypatch):
     mapping = _health_check_mapping(db_session)
 

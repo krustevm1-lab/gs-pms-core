@@ -15,14 +15,25 @@ neither is a genuine gap.
 from __future__ import annotations
 
 import dataclasses
+import datetime
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from gs_pms.channel_manager.beds24 import Beds24ApiError, Beds24AuthError, Beds24Client
+from gs_pms.domain.enums import ReservationStatus
 from gs_pms.domain.models import Beds24RoomMapping, Reservation, UnmatchedImportItem
 
 _CANCELLED_STATUSES = {"cancelled"}
+
+
+def _parse_date(value: str | None) -> datetime.date | None:
+    if not value:
+        return None
+    try:
+        return datetime.date.fromisoformat(value)
+    except ValueError:
+        return None
 
 
 @dataclasses.dataclass
@@ -51,6 +62,27 @@ def check_beds24_property_health(session: Session, mapping: Beds24RoomMapping) -
         ).scalar_one_or_none()
         if has_reservation is not None:
             continue
+
+        # A booking already recorded via a different source first (e.g. the
+        # iCal feed created it, Beds24 only confirmed/enriched it later -
+        # see apply_beds24_event's _find_exact_match) keeps that source's
+        # own external_reservation_id, never ours, so an ID-only check
+        # would wrongly flag it as missing. Same apartment + same exact
+        # dates is the same "this is the same real stay" rule the rest of
+        # this pipeline already uses.
+        arrival = _parse_date(booking.get("arrival"))
+        departure = _parse_date(booking.get("departure"))
+        if arrival is not None and departure is not None:
+            has_same_stay = session.execute(
+                select(Reservation.id).where(
+                    Reservation.apartment_id == mapping.apartment_id,
+                    Reservation.status == ReservationStatus.ACTIVE,
+                    Reservation.check_in == arrival,
+                    Reservation.check_out == departure,
+                )
+            ).scalar_one_or_none()
+            if has_same_stay is not None:
+                continue
 
         # Booking channel isn't tracked on UnmatchedImportItem the same way
         # (external_reservation_id alone is unique per Beds24 booking id

@@ -16,16 +16,30 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from gs_pms.audit import record_audit_event
 from gs_pms.availability import (
     ReservationConflictError,
     cancel_reservation,
     create_reservation,
+    find_conflicts,
     upsert_reservation_from_external,
 )
 from gs_pms.channel_manager.base import NormalizedBookingEvent, UnmappedBookingEvent
-from gs_pms.domain.enums import ImportItemStatus, ReservationStatus
-from gs_pms.domain.models import Reservation, UnmatchedImportItem
+from gs_pms.domain.enums import AuditAction, ImportItemStatus, ReservationStatus
+from gs_pms.domain.models import Apartment, Reservation, UnmatchedImportItem
 from gs_pms.guests import get_or_create_guest
+from gs_pms.importers.kamm_import import resolve_unmatched_import_item
+
+# Which physical apartments a Beds24 KAMM room type actually covers, in the
+# order to try them - kept in sync with the same mapping in KammReview.tsx
+# and Calendar.tsx. Love and Presidential are the same 4 apartments marketed
+# under two listing names (see gs-pms-kamm-quantities-decision memory), so
+# both map to the same set.
+KAMM_ROOM_TYPE_APARTMENT_CODES = {
+    "One-Bedroom Apartment": ["28", "29"],
+    "Love Apartment": ["76", "77", "78", "92"],
+    "Presidential Top Floor Apartment": ["76", "77", "78", "92"],
+}
 
 
 class Beds24WebhookOutcome(str, enum.Enum):
@@ -47,7 +61,8 @@ def apply_beds24_event(
     session: Session, event: NormalizedBookingEvent | UnmappedBookingEvent
 ) -> Beds24WebhookResult:
     if isinstance(event, UnmappedBookingEvent):
-        return _queue_for_review(session, event)
+        result = _queue_for_review(session, event)
+        return _maybe_auto_place_kamm(session, result)
 
     if not event.cancelled:
         existing = _find_exact_match(session, event.apartment_id, event.check_in, event.check_out)
@@ -296,4 +311,85 @@ def _queue_for_review(session: Session, event: UnmappedBookingEvent) -> Beds24We
 
     return Beds24WebhookResult(
         outcome=Beds24WebhookOutcome.QUEUED_FOR_REVIEW, detail=event.reason, queue_item=item
+    )
+
+
+def _find_available_kamm_apartment(
+    session: Session,
+    room_type_label: str | None,
+    check_in: datetime.date | None,
+    check_out: datetime.date | None,
+) -> Apartment | None:
+    codes = KAMM_ROOM_TYPE_APARTMENT_CODES.get(room_type_label or "")
+    if not codes or check_in is None or check_out is None:
+        return None
+
+    apartments = {
+        a.code: a
+        for a in session.execute(select(Apartment).where(Apartment.code.in_(codes))).scalars().all()
+    }
+
+    for code in codes:
+        apartment = apartments.get(code)
+        if apartment is not None and not find_conflicts(session, apartment.id, check_in, check_out):
+            return apartment
+
+    return None
+
+
+def _maybe_auto_place_kamm(session: Session, result: Beds24WebhookResult) -> Beds24WebhookResult:
+    """Skips the review queue when the booked room type has a free apartment.
+
+    Only fires for items just queued/updated by _queue_for_review above -
+    Gmail-sourced KAMM items never get here (they carry no room_type_label,
+    since Booking's notification email doesn't say which room type either).
+    If every candidate apartment is taken, this leaves the item PENDING for
+    a human exactly as before - the one case automation still can't resolve.
+    Reuses resolve_unmatched_import_item, the exact function the manual
+    "Resolve" button already calls, so "Reopen for review" undoes an
+    auto-placement the same way it undoes a manual one.
+    """
+    item = result.queue_item
+    if item is None or item.status != ImportItemStatus.PENDING:
+        return result
+
+    apartment = _find_available_kamm_apartment(session, item.room_type_label, item.check_in, item.check_out)
+    if apartment is None:
+        return result
+
+    try:
+        reservation = resolve_unmatched_import_item(
+            session,
+            item,
+            apartment.id,
+            check_in=item.check_in,
+            check_out=item.check_out,
+            guest_name=item.guest_name,
+        )
+    except (ValueError, ReservationConflictError):
+        # A race between the availability check above and the actual
+        # placement (e.g. another sync claimed the apartment in between) -
+        # leave it queued for a human rather than raising through a webhook.
+        return result
+
+    record_audit_event(
+        session,
+        action=AuditAction.KAMM_ITEM_RESOLVED,
+        entity_type="UnmatchedImportItem",
+        entity_id=item.id,
+        summary=(
+            f"Auto-placed {item.channel.value} reservation {item.external_reservation_id} in "
+            f"apartment {apartment.code} ({reservation.check_in} -> {reservation.check_out}) - "
+            f"{item.room_type_label} had a free apartment."
+        ),
+        before_state="status=PENDING",
+        after_state="status=RESOLVED",
+        actor="GS PMS (auto-placement)",
+    )
+
+    return Beds24WebhookResult(
+        outcome=Beds24WebhookOutcome.APPLIED,
+        detail=f"Auto-placed in {apartment.code} - {item.room_type_label} had a free apartment.",
+        reservation=reservation,
+        queue_item=item,
     )

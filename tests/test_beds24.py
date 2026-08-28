@@ -18,7 +18,7 @@ from gs_pms.app import app
 from gs_pms.channel_manager.base import NormalizedBookingEvent, UnmappedBookingEvent
 from gs_pms.channel_manager.beds24 import parse_booking_webhook
 from gs_pms.db import init_db, make_session_factory
-from gs_pms.domain.enums import Channel, ReservationStatus
+from gs_pms.domain.enums import Channel, ImportItemStatus, ReservationStatus
 from gs_pms.domain.models import Apartment, Beds24RoomMapping, Reservation, UnmatchedImportItem
 from gs_pms.importers.beds24_import import Beds24WebhookOutcome, apply_beds24_event
 from gs_pms.seed import seed_portfolio, seed_users
@@ -506,3 +506,102 @@ def test_beds24_mappings_require_admin(client: TestClient):
         response = manager.get("/beds24-mappings")
 
     assert response.status_code == 403
+
+
+def _kamm_webhook_payload(**overrides) -> dict:
+    return _booking_webhook_payload(
+        id=999002,
+        propertyId=350269,
+        roomId=722630,  # One-Bedroom Apartment -> 28/29 (see KAMM_ROOM_TYPE_APARTMENT_CODES)
+        unitId=5,
+        firstName="Test",
+        lastName="Guest",
+        **overrides,
+    )
+
+
+def _apartment_id(session: Session, code: str) -> str:
+    return session.execute(select(Apartment).where(Apartment.code == code)).scalar_one().id
+
+
+def test_kamm_room_type_auto_places_when_apartment_free(db_session: Session):
+    event = parse_booking_webhook(db_session, _kamm_webhook_payload())
+    result = apply_beds24_event(db_session, event)
+    db_session.commit()
+
+    assert result.outcome == Beds24WebhookOutcome.APPLIED
+    assert result.reservation is not None
+    assert result.reservation.apartment_id == _apartment_id(db_session, "28")
+    assert result.reservation.status == ReservationStatus.ACTIVE
+
+    item = db_session.get(UnmatchedImportItem, result.queue_item.id)
+    assert item.status.value == "RESOLVED"
+    assert item.resolved_reservation_id == result.reservation.id
+    assert item.resolved_apartment_id == _apartment_id(db_session, "28")
+
+
+def test_kamm_room_type_picks_second_candidate_when_first_occupied(db_session: Session):
+    db_session.add(
+        Reservation(
+            apartment_id=_apartment_id(db_session, "28"),
+            channel=Channel.DIRECT,
+            check_in=date_type(2026, 11, 5),
+            check_out=date_type(2026, 11, 8),
+            status=ReservationStatus.ACTIVE,
+        )
+    )
+    db_session.commit()
+
+    event = parse_booking_webhook(db_session, _kamm_webhook_payload())
+    result = apply_beds24_event(db_session, event)
+    db_session.commit()
+
+    assert result.outcome == Beds24WebhookOutcome.APPLIED
+    assert result.reservation.apartment_id == _apartment_id(db_session, "29")
+
+
+def test_kamm_room_type_falls_back_to_queue_when_all_occupied(db_session: Session):
+    for code in ("28", "29"):
+        db_session.add(
+            Reservation(
+                apartment_id=_apartment_id(db_session, code),
+                channel=Channel.DIRECT,
+                check_in=date_type(2026, 11, 5),
+                check_out=date_type(2026, 11, 8),
+                status=ReservationStatus.ACTIVE,
+            )
+        )
+    db_session.commit()
+
+    event = parse_booking_webhook(db_session, _kamm_webhook_payload())
+    result = apply_beds24_event(db_session, event)
+    db_session.commit()
+
+    assert result.outcome == Beds24WebhookOutcome.QUEUED_FOR_REVIEW
+    assert result.queue_item.status.value == "PENDING"
+    assert result.queue_item.room_type_label == "One-Bedroom Apartment"
+
+
+def test_kamm_auto_placement_ignores_gmail_sourced_items(db_session: Session):
+    # A Gmail-sourced KAMM item never has a room_type_label (Booking's
+    # notification email doesn't say which room type either), so it must
+    # never be auto-placed even though it shares the same review queue.
+    item = UnmatchedImportItem(
+        channel=Channel.BOOKING,
+        external_reservation_id="6392460212",
+        check_in=date_type(2026, 11, 5),
+        check_out=date_type(2026, 11, 8),
+        status=ImportItemStatus.PENDING,
+    )
+    db_session.add(item)
+    db_session.commit()
+
+    from gs_pms.importers.beds24_import import Beds24WebhookResult, _maybe_auto_place_kamm
+
+    result = _maybe_auto_place_kamm(
+        db_session, Beds24WebhookResult(outcome=Beds24WebhookOutcome.QUEUED_FOR_REVIEW, detail="", queue_item=item)
+    )
+    db_session.commit()
+
+    assert result.outcome == Beds24WebhookOutcome.QUEUED_FOR_REVIEW
+    assert item.status.value == "PENDING"

@@ -339,6 +339,12 @@ class Beds24BackfillOut(BaseModel):
     rejected: int
 
 
+class Beds24HealthCheckOut(BaseModel):
+    apartment_code: str
+    bookings_checked: int
+    missing: list[str]
+
+
 class SharedInventoryGroupOut(BaseModel):
     id: str
     code: str

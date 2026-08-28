@@ -10,10 +10,12 @@ from sqlalchemy.orm import Session, selectinload
 from gs_pms.api.deps import get_session
 from gs_pms.api.schemas import (
     Beds24BackfillOut,
+    Beds24HealthCheckOut,
     Beds24RoomMappingCreateIn,
     Beds24RoomMappingOut,
     Beds24RoomMappingUpdateIn,
 )
+from gs_pms.beds24_health import check_beds24_property_health
 from gs_pms.channel_manager.beds24 import Beds24ApiError, Beds24AuthError, Beds24Client, parse_booking_webhook
 from gs_pms.domain.models import Beds24RoomMapping
 from gs_pms.importers.beds24_import import Beds24WebhookOutcome, apply_beds24_event
@@ -139,4 +141,31 @@ def backfill_mapping(mapping_id: str, session: Session = Depends(get_session)) -
         queued_for_review=queued,
         conflicts=conflicts,
         rejected=rejected,
+    )
+
+
+@router.post("/{mapping_id}/health-check", response_model=Beds24HealthCheckOut)
+def health_check_mapping(mapping_id: str, session: Session = Depends(get_session)) -> Beds24HealthCheckOut:
+    """On-demand version of the same check the scheduler runs once a day -
+    lets someone confirm a property is fully caught up right now instead of
+    waiting on the next scheduled run. Doesn't write a SyncRun row itself
+    (unlike the scheduled version); this is a live look, not a logged
+    attempt.
+    """
+    mapping = session.get(Beds24RoomMapping, mapping_id)
+
+    if mapping is None:
+        raise HTTPException(status_code=404, detail="Mapping not found.")
+
+    try:
+        result = check_beds24_property_health(session, mapping)
+    except Beds24AuthError as exc:
+        raise HTTPException(status_code=502, detail=f"Beds24 authentication failed: {exc}") from exc
+    except Beds24ApiError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    return Beds24HealthCheckOut(
+        apartment_code=mapping.apartment.code,
+        bookings_checked=result.bookings_checked,
+        missing=result.missing,
     )

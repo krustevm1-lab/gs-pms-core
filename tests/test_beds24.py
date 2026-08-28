@@ -605,3 +605,131 @@ def test_kamm_auto_placement_ignores_gmail_sourced_items(db_session: Session):
 
     assert result.outcome == Beds24WebhookOutcome.QUEUED_FOR_REVIEW
     assert item.status.value == "PENDING"
+
+
+class _FakeBeds24Client:
+    def __init__(self, bookings):
+        self._bookings = bookings
+
+    def get_bookings(self, property_id):
+        return self._bookings
+
+
+def _health_check_mapping(session: Session) -> Beds24RoomMapping:
+    mapping = Beds24RoomMapping(
+        apartment_id=_g14_apartment_id(session), beds24_property_id=349240, beds24_room_id=720636
+    )
+    session.add(mapping)
+    session.commit()
+    return mapping
+
+
+def test_health_check_finds_no_gaps_when_booking_already_recorded(db_session: Session, monkeypatch):
+    mapping = _health_check_mapping(db_session)
+    db_session.add(
+        Reservation(
+            apartment_id=mapping.apartment_id,
+            channel=Channel.BOOKING,
+            external_reservation_id="beds24-555001",
+            check_in=date_type(2026, 11, 5),
+            check_out=date_type(2026, 11, 8),
+            status=ReservationStatus.ACTIVE,
+        )
+    )
+    db_session.commit()
+
+    import gs_pms.beds24_health as beds24_health
+
+    monkeypatch.setattr(
+        beds24_health,
+        "Beds24Client",
+        lambda: _FakeBeds24Client(
+            [{"id": 555001, "status": "confirmed", "arrival": "2026-11-05", "departure": "2026-11-08"}]
+        ),
+    )
+
+    result = beds24_health.check_beds24_property_health(db_session, mapping)
+
+    assert result.bookings_checked == 1
+    assert result.missing == []
+
+
+def test_health_check_flags_a_missing_booking(db_session: Session, monkeypatch):
+    mapping = _health_check_mapping(db_session)
+
+    import gs_pms.beds24_health as beds24_health
+
+    monkeypatch.setattr(
+        beds24_health,
+        "Beds24Client",
+        lambda: _FakeBeds24Client(
+            [
+                {
+                    "id": 555002,
+                    "status": "new",
+                    "firstName": "Viktoriia",
+                    "lastName": "Deligurska",
+                    "arrival": "2026-08-28",
+                    "departure": "2026-08-29",
+                }
+            ]
+        ),
+    )
+
+    result = beds24_health.check_beds24_property_health(db_session, mapping)
+
+    assert result.bookings_checked == 1
+    assert len(result.missing) == 1
+    assert "beds24-555002" in result.missing[0]
+    assert "Viktoriia Deligurska" in result.missing[0]
+
+
+def test_health_check_ignores_cancelled_bookings(db_session: Session, monkeypatch):
+    mapping = _health_check_mapping(db_session)
+
+    import gs_pms.beds24_health as beds24_health
+
+    monkeypatch.setattr(
+        beds24_health,
+        "Beds24Client",
+        lambda: _FakeBeds24Client(
+            [{"id": 555003, "status": "cancelled", "arrival": "2026-11-05", "departure": "2026-11-08"}]
+        ),
+    )
+
+    result = beds24_health.check_beds24_property_health(db_session, mapping)
+
+    assert result.missing == []
+
+
+def test_health_check_ignores_bookings_already_pending_in_queue(db_session: Session, monkeypatch):
+    mapping = _health_check_mapping(db_session)
+    db_session.add(
+        UnmatchedImportItem(
+            channel=Channel.BOOKING, external_reservation_id="beds24-555004", status=ImportItemStatus.PENDING
+        )
+    )
+    db_session.commit()
+
+    import gs_pms.beds24_health as beds24_health
+
+    monkeypatch.setattr(
+        beds24_health,
+        "Beds24Client",
+        lambda: _FakeBeds24Client(
+            [{"id": 555004, "status": "new", "arrival": "2026-11-05", "departure": "2026-11-08"}]
+        ),
+    )
+
+    result = beds24_health.check_beds24_property_health(db_session, mapping)
+
+    assert result.missing == []
+
+
+def test_health_check_endpoint_requires_admin(client: TestClient):
+    manager = TestClient(app)
+    with manager:
+        manager.post("/auth/login", json={"username": "manager", "password": "test-password"})
+        response = manager.post("/beds24-mappings/does-not-exist/health-check")
+
+    assert response.status_code == 403

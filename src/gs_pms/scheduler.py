@@ -23,8 +23,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from gs_pms.api.deps import new_session
+from gs_pms.beds24_health import Beds24ApiError, Beds24AuthError, check_beds24_property_health
 from gs_pms.domain.enums import SyncJobType, SyncRunStatus
-from gs_pms.domain.models import ChannelListing, SharedInventoryGroup, SyncRun
+from gs_pms.domain.models import Beds24RoomMapping, ChannelListing, SharedInventoryGroup, SyncRun
 from gs_pms.gmail_client import (
     KAMM_BOOKING_QUERY,
     GmailNotAuthorizedError,
@@ -40,6 +41,12 @@ from gs_pms.importers.shared_ical import sync_shared_ical_feed
 logger = logging.getLogger("gs_pms.scheduler")
 
 SYNC_INTERVAL_MINUTES = 15
+# Bookings don't change on a fixed cadence the way a feed needs re-polling,
+# so this doesn't need the 15-minute rhythm - it's a safety net for a
+# property whose webhook was never wired up (or stopped), not a primary
+# sync path. Once a day is enough to catch a gap before it goes stale for
+# too long, without hammering Beds24's API for every property constantly.
+BEDS24_HEALTH_CHECK_INTERVAL_HOURS = 24
 
 _scheduler: BackgroundScheduler | None = None
 
@@ -274,6 +281,70 @@ def _sync_airbnb_gmail(session: Session) -> None:
         )
 
 
+def run_beds24_health_check() -> None:
+    """One SyncRun per connected Beds24 property (mirrors _sync_channel_listings'
+    one-row-per-listing pattern), FAILED when bookings are missing so a gap
+    shows up on Sync Runs/Oversight the same way a broken feed already does,
+    instead of only being found by chance like 7065 was."""
+    session = new_session()
+    try:
+        stmt = select(Beds24RoomMapping).where(Beds24RoomMapping.active.is_(True))
+        mappings = session.execute(stmt).scalars().all()
+
+        for mapping in mappings:
+            started_at = _utcnow()
+            label = str(mapping.beds24_property_id)
+            try:
+                result = check_beds24_property_health(session, mapping)
+                if result.missing:
+                    _record(
+                        session,
+                        job_type=SyncJobType.BEDS24_HEALTH_CHECK,
+                        target_label=label,
+                        started_at=started_at,
+                        status=SyncRunStatus.FAILED,
+                        summary=(
+                            f"{len(result.missing)} of {result.bookings_checked} Beds24 bookings are "
+                            "missing from our system - run a backfill for this property."
+                        ),
+                        error_message="\n".join(result.missing),
+                    )
+                else:
+                    _record(
+                        session,
+                        job_type=SyncJobType.BEDS24_HEALTH_CHECK,
+                        target_label=label,
+                        started_at=started_at,
+                        status=SyncRunStatus.SUCCESS,
+                        summary=f"{result.bookings_checked} Beds24 booking(s) checked, all present.",
+                    )
+            except (Beds24AuthError, Beds24ApiError) as exc:
+                session.rollback()
+                _record(
+                    session,
+                    job_type=SyncJobType.BEDS24_HEALTH_CHECK,
+                    target_label=label,
+                    started_at=started_at,
+                    status=SyncRunStatus.FAILED,
+                    summary="Could not reach Beds24.",
+                    error_message=str(exc),
+                )
+            except Exception as exc:  # noqa: BLE001 - one bad property must not stop the rest
+                session.rollback()
+                logger.exception("Beds24 health check failed for property %s", label)
+                _record(
+                    session,
+                    job_type=SyncJobType.BEDS24_HEALTH_CHECK,
+                    target_label=label,
+                    started_at=started_at,
+                    status=SyncRunStatus.FAILED,
+                    summary="Unexpected error.",
+                    error_message=str(exc),
+                )
+    finally:
+        session.close()
+
+
 def run_all_syncs() -> None:
     """Entry point for both the scheduled tick and tests. Each of the four
     sub-syncs opens/uses the same session but is independently try/excepted
@@ -349,6 +420,16 @@ def start_scheduler() -> None:
         # login-triggered run_all_syncs_if_stale fallback already covers
         # "give fresh data right after a restart," so the interval
         # scheduler doesn't also need to fire immediately on startup.
+    )
+    _scheduler.add_job(
+        run_beds24_health_check,
+        "interval",
+        hours=BEDS24_HEALTH_CHECK_INTERVAL_HOURS,
+        id="beds24_health_check",
+        next_run_time=_utcnow(),
+        # Unlike run_all_syncs, this one does run immediately on startup -
+        # a 24h interval means a restart shortly after the last tick would
+        # otherwise leave a gap invisible for nearly a full day.
     )
     _scheduler.start()
 

@@ -102,6 +102,7 @@ export default function Calendar() {
     apartmentCode: string;
   } | null>(null);
   const [undoing, setUndoing] = useState(false);
+  const [confirmOverride, setConfirmOverride] = useState<Apartment | null>(null);
 
   useEffect(() => {
     getApartments().then(setApartments);
@@ -147,16 +148,18 @@ export default function Calendar() {
     }
   }
 
-  async function handlePlacementClick(apartment: Apartment, isOverride: boolean) {
+  function handlePlacementClick(apartment: Apartment, isOverride: boolean) {
     if (!activeItem || !activeItem.check_in || !activeItem.check_out) return;
 
     if (isOverride) {
-      const proceed = window.confirm(
-        `${apartment.code} isn't the usual apartment for "${activeItem.room_type_label}" - ` +
-          "this booked category is presumably full for these dates. Assign here anyway?",
-      );
-      if (!proceed) return;
+      setConfirmOverride(apartment);
+      return;
     }
+    void performPlacement(apartment);
+  }
+
+  async function performPlacement(apartment: Apartment) {
+    if (!activeItem || !activeItem.check_in || !activeItem.check_out) return;
 
     setPlacing(true);
     try {
@@ -453,6 +456,40 @@ export default function Calendar() {
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {confirmOverride && activeItem && (
+        <div className="modal-backdrop" onClick={() => setConfirmOverride(null)}>
+          <div className="modal modal-compact" onClick={(e) => e.stopPropagation()}>
+            <button className="modal-close" onClick={() => setConfirmOverride(null)}>
+              ×
+            </button>
+            <div className="modal-header">
+              <p className="eyebrow">Different room type</p>
+              <h2>Place in {confirmOverride.code} anyway?</h2>
+            </div>
+            <p className="subtitle">
+              {confirmOverride.code} isn't the usual apartment for "{activeItem.room_type_label}" - this booked
+              category is presumably full for these dates.
+            </p>
+            <div className="button-row" style={{ marginTop: 16 }}>
+              <button className="secondary" onClick={() => setConfirmOverride(null)} disabled={placing}>
+                Cancel
+              </button>
+              <button
+                onClick={async () => {
+                  const apartment = confirmOverride;
+                  setConfirmOverride(null);
+                  await performPlacement(apartment);
+                }}
+                disabled={placing}
+              >
+                {placing ? <Loader2 size={15} className="spin" /> : null}
+                Assign anyway
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

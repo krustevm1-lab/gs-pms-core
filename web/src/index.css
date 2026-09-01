@@ -1848,6 +1848,10 @@ a:has(> .stat-card) {
   box-shadow: var(--shadow-raised);
 }
 
+.modal-compact {
+  max-width: 380px;
+}
+
 .modal-close {
   position: absolute;
   top: 10px;

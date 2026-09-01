@@ -67,19 +67,24 @@ export default function KammReview() {
 
   useEffect(refresh, []);
 
-  function apartmentsFor(item: UnmatchedImportItem): Apartment[] {
-    // A Beds24 webhook item knows its exact KAMM room type, so it narrows
-    // straight to the 2 or 4 real candidate apartments.
+  // Candidates are the room type actually booked; alternates are the other
+  // KAMM apartments, for when the usual ones are full (same green/yellow
+  // split as the Calendar page's placement UI - this dropdown needs the
+  // same escape hatch, not just the click-to-place flow there).
+  function apartmentsFor(item: UnmatchedImportItem): { candidates: Apartment[]; alternates: Apartment[] } {
     const roomTypeCodes = item.room_type_label ? KAMM_ROOM_TYPE_APARTMENTS[item.room_type_label] : undefined;
     if (roomTypeCodes) {
-      return apartments.filter((a) => roomTypeCodes.includes(a.code));
+      return {
+        candidates: apartments.filter((a) => roomTypeCodes.includes(a.code)),
+        alternates: apartments.filter((a) => KAMM_CODES.includes(a.code) && !roomTypeCodes.includes(a.code)),
+      };
     }
     // KAMM's Booking notification is only ever for the KAMM property; an Airbnb-only
     // booking could belong to any apartment, so it isn't restricted the same way.
     if (item.channel === "BOOKING") {
-      return apartments.filter((a) => KAMM_CODES.includes(a.code));
+      return { candidates: apartments.filter((a) => KAMM_CODES.includes(a.code)), alternates: [] };
     }
-    return apartments;
+    return { candidates: apartments, alternates: [] };
   }
 
   function draftFor(item: UnmatchedImportItem): Draft {
@@ -263,11 +268,34 @@ export default function KammReview() {
                     onChange={(e) => updateDraft(item.id, { apartment_id: e.target.value })}
                   >
                     <option value="">Select…</option>
-                    {apartmentsFor(item).map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.code}
-                      </option>
-                    ))}
+                    {(() => {
+                      const { candidates, alternates } = apartmentsFor(item);
+                      if (alternates.length === 0) {
+                        return candidates.map((a) => (
+                          <option key={a.id} value={a.id}>
+                            {a.code}
+                          </option>
+                        ));
+                      }
+                      return (
+                        <>
+                          <optgroup label="Usual room type">
+                            {candidates.map((a) => (
+                              <option key={a.id} value={a.id}>
+                                {a.code}
+                              </option>
+                            ))}
+                          </optgroup>
+                          <optgroup label="Other KAMM apartments (if usual is full)">
+                            {alternates.map((a) => (
+                              <option key={a.id} value={a.id}>
+                                {a.code}
+                              </option>
+                            ))}
+                          </optgroup>
+                        </>
+                      );
+                    })()}
                   </select>
                 </label>
 

@@ -182,6 +182,41 @@ def test_apply_enriches_existing_reservation_with_same_exact_dates(db_session: S
     assert len(all_reservations) == 1
 
 
+def test_apply_enrichment_corrects_a_wrong_channel(db_session: Session):
+    """Confirmed 2026-09-01 in production: an anonymous, nameless Airbnb
+    iCal block (several apartments have Booking and Airbnb calendars synced
+    together, so the same stay shows a block on both - see ical.py) existed
+    for the same exact dates before Beds24 later confirmed the stay as
+    channel=booking. Beds24 pulls from the OTA's own system and is
+    authoritative about which channel actually sold it - the enriched
+    reservation must end up BOOKING, not stuck on the placeholder's
+    original AIRBNB tag."""
+    apartment_id = _g14_apartment_id(db_session)
+    db_session.add(
+        Beds24RoomMapping(apartment_id=apartment_id, beds24_property_id=349240, beds24_room_id=720636)
+    )
+    placeholder = Reservation(
+        apartment_id=apartment_id,
+        channel=Channel.AIRBNB,
+        external_reservation_id="anon-airbnb-block@airbnb.com",
+        check_in=date_type.fromisoformat("2026-11-05"),
+        check_out=date_type.fromisoformat("2026-11-08"),
+        status=ReservationStatus.ACTIVE,
+    )
+    db_session.add(placeholder)
+    db_session.commit()
+
+    event = parse_booking_webhook(db_session, _booking_webhook_payload())  # channel="booking" by default
+    result = apply_beds24_event(db_session, event)
+    db_session.commit()
+
+    assert result.outcome == Beds24WebhookOutcome.APPLIED
+    stored = db_session.get(Reservation, placeholder.id)
+    assert stored.channel == Channel.BOOKING
+    assert stored.external_reservation_id == "anon-airbnb-block@airbnb.com"
+    assert stored.guest.full_name == "Jane Doe"
+
+
 def _wide_placeholder(session: Session, apartment_id: str, check_in: str, check_out: str) -> Reservation:
     placeholder = Reservation(
         apartment_id=apartment_id,

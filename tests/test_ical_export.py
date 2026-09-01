@@ -20,6 +20,14 @@ def _listing_for(session, code: str, channel: Channel) -> ChannelListing:
     return listing
 
 
+def _dtstart_lines(ics: str) -> list[str]:
+    # A bare substring check on the whole ics document is a landmine: DTSTAMP
+    # always carries today's real date, so a test date matching "today" (as
+    # 2026-09-01 did the day this was found) makes a correct export look
+    # wrong. Scope the check to DTSTART lines specifically.
+    return [line for line in ics.splitlines() if line.startswith("DTSTART")]
+
+
 def test_export_excludes_reservations_from_the_requesting_channel(seeded_session):
     a5 = _apartment(seeded_session, "A5")
     booking_listing = _listing_for(seeded_session, "A5", Channel.BOOKING)
@@ -35,10 +43,11 @@ def test_export_excludes_reservations_from_the_requesting_channel(seeded_session
     seeded_session.commit()
 
     ics = build_channel_listing_calendar(seeded_session, booking_listing).decode()
+    dtstarts = _dtstart_lines(ics)
 
     assert ics.count("BEGIN:VEVENT") == 1
-    assert "20260910" in ics
-    assert "20260901" not in ics
+    assert any("20260910" in line for line in dtstarts)
+    assert not any("20260901" in line for line in dtstarts)
 
 
 def test_export_includes_direct_reservations(seeded_session):

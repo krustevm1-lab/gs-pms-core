@@ -242,11 +242,24 @@ def _carve_out_from_placeholder(
 def _enrich_reservation(session: Session, reservation: Reservation, event: NormalizedBookingEvent) -> None:
     """Fills in details Beds24 has that the matched reservation may not.
 
-    Never touches channel or external_reservation_id - those stay as the
-    matched reservation's identity for whatever source created it first;
-    this is enrichment, not a channel switch (same rule as
-    airbnb_email_import._enrich_reservation).
+    Never touches external_reservation_id - that stays as the matched
+    reservation's identity for whatever source created it first, so a
+    repeat sync keeps matching the same row.
+
+    Channel is the one exception (confirmed 2026-09-01: a guest's real
+    Booking.com stay sat tagged AIRBNB because an anonymous, nameless
+    Airbnb iCal block - "several apartments have Booking and Airbnb
+    calendars synced together" per ical.py's own docstring - happened to
+    exist for the same exact dates before Beds24 ever confirmed it).
+    Unlike airbnb_email_import's same-named enrichment (always Airbnb
+    enriching Airbnb, so there's no channel to correct), Beds24 pulls
+    directly from the OTA's own reservation system and is authoritative
+    about which channel actually sold a stay - trust it over whichever
+    iCal feed happened to produce the coarse placeholder first.
     """
+    if event.channel != reservation.channel:
+        reservation.channel = event.channel
+
     if event.guest_name:
         reservation.guest_id = get_or_create_guest(session, event.guest_name).id
     if event.price is not None:

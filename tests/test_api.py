@@ -583,7 +583,7 @@ def test_reopen_for_review_returns_item_to_pending(client: TestClient):
     assert reopened_item["status"] == "PENDING"
 
 
-def test_reopening_a_non_review_reservation_is_refused(client: TestClient):
+def test_reopening_a_non_review_reservation_creates_a_new_queue_item(client: TestClient):
     apartment_id = _apartment_id(client, "A5")
     created = client.post(
         "/reservations",
@@ -592,12 +592,22 @@ def test_reopening_a_non_review_reservation_is_refused(client: TestClient):
             "channel": "DIRECT",
             "check_in": "2026-09-10",
             "check_out": "2026-09-15",
+            "guest_name": "Someone",
         },
     ).json()
 
     response = client.post(f"/reservations/{created['id']}/reopen-for-review")
 
-    assert response.status_code == 400
+    assert response.status_code == 200
+    assert response.json()["status"] == "CANCELLED"
+
+    queue = client.get("/kamm/unmatched").json()
+    new_item = next(i for i in queue if i["external_reservation_id"] == f"reopened-{created['id']}")
+    assert new_item["status"] == "PENDING"
+    assert new_item["channel"] == "DIRECT"
+    assert new_item["check_in"] == "2026-09-10"
+    assert new_item["check_out"] == "2026-09-15"
+    assert new_item["guest_name"] == "Someone"
 
 
 def test_reopening_unknown_reservation_404s(client: TestClient):

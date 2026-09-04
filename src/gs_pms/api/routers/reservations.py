@@ -298,12 +298,18 @@ def reopen_for_review(
     current_user: User = Depends(get_current_user),
 ) -> ReservationOut:
     """For a reservation that was resolved wrong enough to redo from scratch,
-    not just correct in place - cancels it and reopens the KAMM/Airbnb queue
-    item that created it, so it's back to PENDING for a fresh Resolve.
+    not just correct in place - cancels it and puts it (back) into the
+    KAMM/Airbnb review queue as a fresh PENDING item, so it can be
+    re-resolved to a different apartment/dates from scratch.
 
-    Only reservations that actually came from that queue can be reopened -
-    a direct booking or a plain iCal import never had a queue item to return
-    to, so there's nothing to reverse here beyond a normal cancel.
+    Works for any active reservation, not only ones that originally came
+    from a queue item: if a RESOLVED item already points at this
+    reservation, that item is reused; otherwise a new queue item is built
+    from the reservation's own data. The new item's external_reservation_id
+    is always synthesized from the reservation's own id (never the
+    reservation's real external id) so it can never collide with the
+    uniqueness constraint against a genuine external id from that channel -
+    the original external id, if any, is preserved in `reason` instead.
     """
     reservation = session.get(Reservation, reservation_id)
 
@@ -318,10 +324,21 @@ def reopen_for_review(
     ).scalar_one_or_none()
 
     if item is None:
-        raise HTTPException(
-            status_code=400,
-            detail="This reservation wasn't created by resolving a review queue item - cancel it directly instead.",
+        item = UnmatchedImportItem(
+            channel=reservation.channel,
+            external_reservation_id=f"reopened-{reservation.id}",
+            check_in=reservation.check_in,
+            check_out=reservation.check_out,
+            guest_name=reservation.guest.full_name if reservation.guest else None,
+            price=reservation.price,
+            commission=reservation.commission,
+            currency=reservation.currency,
+            reason=(
+                "Reopened for review from an existing reservation "
+                f"(original external id: {reservation.external_reservation_id or '—'})."
+            ),
         )
+        session.add(item)
 
     cancel_reservation(session, reservation, reason="Reopened for review.")
     item.status = ImportItemStatus.PENDING

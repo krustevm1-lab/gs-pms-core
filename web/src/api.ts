@@ -209,6 +209,13 @@ export function setActionPassword(newPassword: string): Promise<UserAccount> {
   });
 }
 
+export function verifyActionPassword(password: string): Promise<{ verified: boolean }> {
+  return request("/users/me/verify-action-password", {
+    method: "POST",
+    body: JSON.stringify({ password }),
+  });
+}
+
 export function getGuests(): Promise<Guest[]> {
   return request("/guests");
 }

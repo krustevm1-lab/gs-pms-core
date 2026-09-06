@@ -111,6 +111,10 @@ class SetActionPasswordIn(BaseModel):
     new_password: str
 
 
+class VerifyActionPasswordIn(BaseModel):
+    password: str
+
+
 class ReservationOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

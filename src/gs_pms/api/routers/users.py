@@ -4,7 +4,12 @@ from sqlalchemy.orm import Session
 
 from gs_pms.api.auth import hash_password, verify_password
 from gs_pms.api.deps import get_current_user, get_session
-from gs_pms.api.schemas import SetActionPasswordIn, UserAccountOut, UserAccountUpdateIn
+from gs_pms.api.schemas import (
+    SetActionPasswordIn,
+    UserAccountOut,
+    UserAccountUpdateIn,
+    VerifyActionPasswordIn,
+)
 from gs_pms.audit import record_audit_event
 from gs_pms.domain.enums import AuditAction
 from gs_pms.domain.models import User
@@ -15,6 +20,24 @@ router = APIRouter(prefix="/users", tags=["users"])
 @router.get("", response_model=list[UserAccountOut])
 def list_users(session: Session = Depends(get_session)) -> list[User]:
     return list(session.execute(select(User).order_by(User.username)).scalars().all())
+
+
+@router.post("/me/verify-action-password")
+def verify_action_password(
+    payload: VerifyActionPasswordIn,
+    current_user: User = Depends(get_current_user),
+) -> dict:
+    """Side-effect-free check used to gate the whole Users page on load - the
+    page shows nothing (no table, no Deactivate/Reactivate) until this
+    succeeds once, instead of prompting per click. The verified password is
+    then reused client-side for the actual PATCH calls, which still verify
+    it themselves - this endpoint doesn't grant anything on its own."""
+    if current_user.action_password_hash is None or not verify_password(
+        payload.password, current_user.action_password_hash
+    ):
+        raise HTTPException(status_code=400, detail="Incorrect confirmation password.")
+
+    return {"verified": True}
 
 
 @router.post("/me/action-password", response_model=UserAccountOut)

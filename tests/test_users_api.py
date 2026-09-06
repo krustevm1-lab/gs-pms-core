@@ -226,6 +226,31 @@ def test_changing_the_action_password_is_a_direct_replace(client_factory):
     assert _toggle(admin, manager_id, False, password="a-new-one").status_code == 200
 
 
+def test_verify_action_password_succeeds_with_the_right_password(client_factory):
+    admin = _with_action_password(client_factory("admin"))
+
+    response = admin.post("/users/me/verify-action-password", json={"password": ACTION_PASSWORD})
+
+    assert response.status_code == 200
+    assert response.json() == {"verified": True}
+
+
+def test_verify_action_password_fails_with_the_wrong_password(client_factory):
+    admin = _with_action_password(client_factory("admin"))
+
+    response = admin.post("/users/me/verify-action-password", json={"password": "nope"})
+
+    assert response.status_code == 400
+
+
+def test_verify_action_password_fails_when_none_is_set_yet(client_factory):
+    admin = client_factory("admin")
+
+    response = admin.post("/users/me/verify-action-password", json={"password": "anything"})
+
+    assert response.status_code == 400
+
+
 def test_toggle_not_gated_when_active_value_is_unchanged(client_factory):
     """PATCHing with the same active value it already has isn't a real
     toggle - no reason to demand the confirmation password for a no-op."""

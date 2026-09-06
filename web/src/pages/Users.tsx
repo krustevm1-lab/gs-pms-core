@@ -1,6 +1,6 @@
-import { Ban, CircleCheck, KeyRound } from "lucide-react";
+import { Ban, CircleCheck, KeyRound, Lock } from "lucide-react";
 import { useEffect, useState } from "react";
-import { getUsers, setActionPassword, setUserActive } from "../api";
+import { getUsers, setActionPassword, setUserActive, verifyActionPassword } from "../api";
 import { Avatar } from "../Avatar";
 import { SkeletonRows } from "../Skeleton";
 import { useToast } from "../toast";
@@ -11,9 +11,18 @@ export default function Users() {
   const [users, setUsers] = useState<UserAccount[] | null>(null);
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [pendingToggle, setPendingToggle] = useState<UserAccount | null>(null);
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [confirmError, setConfirmError] = useState("");
+
+  // The page itself is the gate - nothing below renders until this password
+  // is entered once, instead of a popup on every Deactivate/Reactivate click.
+  // Held only in memory (never sent anywhere but the verify call and the
+  // PATCH calls it unlocks), lost on refresh/navigating away by design.
+  const [unlocked, setUnlocked] = useState(false);
+  const [gateInput, setGateInput] = useState("");
+  const [gateError, setGateError] = useState("");
+  const [verifying, setVerifying] = useState(false);
+  const [unlockedPassword, setUnlockedPassword] = useState("");
+
+  const [showChangePassword, setShowChangePassword] = useState(false);
   const [newActionPassword, setNewActionPassword] = useState("");
   const [actionPasswordError, setActionPasswordError] = useState("");
   const [savingActionPassword, setSavingActionPassword] = useState(false);
@@ -26,24 +35,32 @@ export default function Users() {
 
   useEffect(load, []);
 
-  function openConfirm(user: UserAccount) {
-    setConfirmError("");
-    setConfirmPassword("");
-    setPendingToggle(user);
+  const hasActionPassword = !!users?.find((u) => u.has_action_password);
+
+  async function submitGate(e: React.FormEvent) {
+    e.preventDefault();
+    setVerifying(true);
+    setGateError("");
+    try {
+      await verifyActionPassword(gateInput);
+      setUnlockedPassword(gateInput);
+      setUnlocked(true);
+      setGateInput("");
+    } catch (err) {
+      setGateError(err instanceof Error ? err.message : "Could not verify password.");
+    } finally {
+      setVerifying(false);
+    }
   }
 
-  async function confirmToggle() {
-    if (!pendingToggle) return;
-
-    setBusyId(pendingToggle.id);
-    setConfirmError("");
+  async function toggle(user: UserAccount) {
+    setBusyId(user.id);
     try {
-      const updated = await setUserActive(pendingToggle.id, !pendingToggle.active, confirmPassword);
+      const updated = await setUserActive(user.id, !user.active, unlockedPassword);
       setUsers((prev) => (prev ? prev.map((u) => (u.id === updated.id ? updated : u)) : prev));
       showToast(updated.active ? `${updated.display_name} can sign in again.` : `${updated.display_name}'s access has been cut off.`);
-      setPendingToggle(null);
     } catch (err) {
-      setConfirmError(err instanceof Error ? err.message : "Could not update this account.");
+      showToast(err instanceof Error ? err.message : "Could not update this account.", "error");
     } finally {
       setBusyId(null);
     }
@@ -56,6 +73,8 @@ export default function Users() {
     try {
       await setActionPassword(newActionPassword);
       setNewActionPassword("");
+      setShowChangePassword(false);
+      setUnlockedPassword(newActionPassword);
       load();
       showToast("Confirmation password saved.");
     } catch (err) {
@@ -67,6 +86,86 @@ export default function Users() {
 
   if (error) return <p className="error">{error}</p>;
 
+  if (!users) {
+    return (
+      <div>
+        <h1>Users</h1>
+        <section className="card">
+          <SkeletonRows />
+        </section>
+      </div>
+    );
+  }
+
+  // First-time setup: nothing to gate against yet, so there's nothing to
+  // unlock - just ask to set one.
+  if (!hasActionPassword) {
+    return (
+      <div>
+        <h1>Users</h1>
+        <section className="card">
+          <p className="eyebrow">
+            <KeyRound size={12} />
+            Set a confirmation password
+          </p>
+          <p className="subtitle">
+            A separate password from your login. Once set, it's needed every time this page is opened
+            and every time an account is deactivated or reactivated.
+          </p>
+          <form className="form-grid" onSubmit={saveActionPassword}>
+            <label>
+              Confirmation password
+              <input
+                type="password"
+                value={newActionPassword}
+                onChange={(e) => setNewActionPassword(e.target.value)}
+                required
+                minLength={4}
+                autoComplete="new-password"
+                autoFocus
+              />
+            </label>
+            <button className="primary" type="submit" disabled={savingActionPassword || !newActionPassword}>
+              {savingActionPassword ? "Saving…" : "Save"}
+            </button>
+          </form>
+          {actionPasswordError && <p className="error">{actionPasswordError}</p>}
+        </section>
+      </div>
+    );
+  }
+
+  if (!unlocked) {
+    return (
+      <div>
+        <h1>Users</h1>
+        <section className="card">
+          <p className="eyebrow">
+            <Lock size={12} />
+            Confirmation password required
+          </p>
+          <p className="subtitle">This page stays locked until the confirmation password is entered.</p>
+          <form className="form-grid" onSubmit={submitGate}>
+            <label>
+              Confirmation password
+              <input
+                type="password"
+                value={gateInput}
+                onChange={(e) => setGateInput(e.target.value)}
+                autoFocus
+                autoComplete="off"
+              />
+            </label>
+            <button className="primary" type="submit" disabled={verifying || !gateInput}>
+              {verifying ? "Checking…" : "Unlock"}
+            </button>
+          </form>
+          {gateError && <p className="error">{gateError}</p>}
+        </section>
+      </div>
+    );
+  }
+
   return (
     <div>
       <h1>Users</h1>
@@ -76,129 +175,97 @@ export default function Users() {
       </p>
 
       <section className="card">
-        <p className="eyebrow">
-          <KeyRound size={12} />
-          Confirmation password
-        </p>
-        <p className="subtitle">
-          A separate password from your login, re-entered every time you deactivate or reactivate an
-          account — a safeguard against an unattended session, not a login method of its own.
-        </p>
-        <form className="form-grid" onSubmit={saveActionPassword}>
-          <label>
-            {users?.find((u) => u.has_action_password) ? "New confirmation password" : "Set a confirmation password"}
-            <input
-              type="password"
-              value={newActionPassword}
-              onChange={(e) => setNewActionPassword(e.target.value)}
-              required
-              minLength={4}
-              autoComplete="new-password"
-            />
-          </label>
-          <button className="secondary" type="submit" disabled={savingActionPassword || !newActionPassword}>
-            {savingActionPassword ? "Saving…" : "Save"}
+        {!showChangePassword ? (
+          <button className="link-button" onClick={() => setShowChangePassword(true)}>
+            <KeyRound size={13} />
+            Change confirmation password
           </button>
-        </form>
-        {actionPasswordError && <p className="error">{actionPasswordError}</p>}
-      </section>
-
-      <section className="card">
-        {!users ? (
-          <SkeletonRows />
         ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>Account</th>
-                <th>Role</th>
-                <th>Status</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {users.map((user) => (
-                <tr key={user.id} className={user.active ? "" : "muted"}>
-                  <td>
-                    <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                      <Avatar username={user.username} displayName={user.display_name} size={26} />
-                      {user.display_name}
-                    </div>
-                  </td>
-                  <td>{user.role}</td>
-                  <td>
-                    <span className={`pill ${user.active ? "pill-active" : "pill-cancelled"}`}>
-                      {user.active ? "Active" : "Deactivated"}
-                    </span>
-                  </td>
-                  <td>
-                    <button
-                      className="link-button"
-                      onClick={() => openConfirm(user)}
-                      disabled={busyId === user.id}
-                    >
-                      {user.active ? (
-                        <>
-                          <Ban size={13} />
-                          Deactivate
-                        </>
-                      ) : (
-                        <>
-                          <CircleCheck size={13} />
-                          Reactivate
-                        </>
-                      )}
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </section>
-
-      {pendingToggle && (
-        <div className="modal-backdrop" onClick={() => setPendingToggle(null)}>
-          <div className="modal modal-compact" onClick={(e) => e.stopPropagation()}>
-            <button className="modal-close" onClick={() => setPendingToggle(null)}>
-              ×
-            </button>
-            <div className="modal-header">
-              <p className="eyebrow">Confirm</p>
-              <h2>
-                {pendingToggle.active ? "Deactivate" : "Reactivate"} {pendingToggle.display_name}?
-              </h2>
-            </div>
-            <form
-              className="modal-guest-edit"
-              onSubmit={(e) => {
-                e.preventDefault();
-                confirmToggle();
-              }}
-            >
+          <>
+            <p className="eyebrow">
+              <KeyRound size={12} />
+              New confirmation password
+            </p>
+            <form className="form-grid" onSubmit={saveActionPassword}>
               <label>
-                Enter your confirmation password
+                New confirmation password
                 <input
                   type="password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  value={newActionPassword}
+                  onChange={(e) => setNewActionPassword(e.target.value)}
+                  required
+                  minLength={4}
+                  autoComplete="new-password"
                   autoFocus
-                  autoComplete="off"
                 />
               </label>
-              {confirmError && <p className="error">{confirmError}</p>}
-              <div className="button-row" style={{ marginTop: 10 }}>
-                <button className="primary" type="submit" disabled={busyId === pendingToggle.id || !confirmPassword}>
-                  {busyId === pendingToggle.id ? "Confirming…" : "Confirm"}
+              <div className="button-row">
+                <button className="secondary" type="submit" disabled={savingActionPassword || !newActionPassword}>
+                  {savingActionPassword ? "Saving…" : "Save"}
                 </button>
-                <button className="secondary" type="button" onClick={() => setPendingToggle(null)}>
+                <button
+                  className="secondary"
+                  type="button"
+                  onClick={() => {
+                    setShowChangePassword(false);
+                    setNewActionPassword("");
+                    setActionPasswordError("");
+                  }}
+                >
                   Cancel
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+            {actionPasswordError && <p className="error">{actionPasswordError}</p>}
+          </>
+        )}
+      </section>
+
+      <section className="card">
+        <table>
+          <thead>
+            <tr>
+              <th>Account</th>
+              <th>Role</th>
+              <th>Status</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {users.map((user) => (
+              <tr key={user.id} className={user.active ? "" : "muted"}>
+                <td>
+                  <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                    <Avatar username={user.username} displayName={user.display_name} size={26} />
+                    {user.display_name}
+                  </div>
+                </td>
+                <td>{user.role}</td>
+                <td>
+                  <span className={`pill ${user.active ? "pill-active" : "pill-cancelled"}`}>
+                    {user.active ? "Active" : "Deactivated"}
+                  </span>
+                </td>
+                <td>
+                  <button className="link-button" onClick={() => toggle(user)} disabled={busyId === user.id}>
+                    {user.active ? (
+                      <>
+                        <Ban size={13} />
+                        {busyId === user.id ? "Deactivating…" : "Deactivate"}
+                      </>
+                    ) : (
+                      <>
+                        <CircleCheck size={13} />
+                        {busyId === user.id ? "Reactivating…" : "Reactivate"}
+                      </>
+                    )}
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
     </div>
   );
 }

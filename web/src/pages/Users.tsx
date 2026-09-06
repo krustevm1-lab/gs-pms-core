@@ -1,6 +1,6 @@
-import { Ban, CircleCheck, KeyRound, Lock } from "lucide-react";
+import { Ban, Check, CircleCheck, KeyRound, Lock, Pencil, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { getUsers, setActionPassword, setUserActive, verifyActionPassword } from "../api";
+import { getUsers, setActionPassword, setSecondaryPassword, setUserActive, verifyActionPassword } from "../api";
 import { Avatar } from "../Avatar";
 import { SkeletonRows } from "../Skeleton";
 import { useToast } from "../toast";
@@ -25,6 +25,10 @@ export default function Users() {
   const [newActionPassword, setNewActionPassword] = useState("");
   const [actionPasswordError, setActionPasswordError] = useState("");
   const [savingActionPassword, setSavingActionPassword] = useState(false);
+
+  const [editingSecondaryId, setEditingSecondaryId] = useState<string | null>(null);
+  const [secondaryDraft, setSecondaryDraft] = useState("");
+  const [savingSecondaryId, setSavingSecondaryId] = useState<string | null>(null);
 
   function load() {
     getUsers()
@@ -62,6 +66,25 @@ export default function Users() {
       showToast(err instanceof Error ? err.message : "Could not update this account.", "error");
     } finally {
       setBusyId(null);
+    }
+  }
+
+  function startEditingSecondary(user: UserAccount) {
+    setEditingSecondaryId(user.id);
+    setSecondaryDraft("");
+  }
+
+  async function saveSecondaryPassword(userId: string) {
+    setSavingSecondaryId(userId);
+    try {
+      const updated = await setSecondaryPassword(userId, secondaryDraft);
+      setUsers((prev) => (prev ? prev.map((u) => (u.id === updated.id ? updated : u)) : prev));
+      setEditingSecondaryId(null);
+      showToast(`Secondary login set for ${updated.display_name}.`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Could not set secondary login.", "error");
+    } finally {
+      setSavingSecondaryId(null);
     }
   }
 
@@ -181,6 +204,7 @@ export default function Users() {
               <th>Account</th>
               <th>Role</th>
               <th>Status</th>
+              <th>Secondary login</th>
               <th></th>
             </tr>
           </thead>
@@ -198,6 +222,41 @@ export default function Users() {
                   <span className={`pill ${user.active ? "pill-active" : "pill-cancelled"}`}>
                     {user.active ? "Active" : "Deactivated"}
                   </span>
+                </td>
+                <td>
+                  {editingSecondaryId === user.id ? (
+                    <div className="inline-edit-row">
+                      <input
+                        type="password"
+                        placeholder="New secondary password"
+                        value={secondaryDraft}
+                        onChange={(e) => setSecondaryDraft(e.target.value)}
+                        autoFocus
+                        autoComplete="off"
+                      />
+                      <button
+                        className="icon-button"
+                        onClick={() => saveSecondaryPassword(user.id)}
+                        disabled={savingSecondaryId === user.id || !secondaryDraft}
+                        aria-label="Save"
+                      >
+                        <Check size={13} />
+                      </button>
+                      <button
+                        className="icon-button"
+                        onClick={() => setEditingSecondaryId(null)}
+                        aria-label="Cancel edit"
+                      >
+                        <X size={13} />
+                      </button>
+                    </div>
+                  ) : (
+                    <button className="cell-edit-trigger" onClick={() => startEditingSecondary(user)}>
+                      <KeyRound size={12} />
+                      {user.has_secondary_password ? "Set — logins via it aren't counted" : "Not set"}
+                      <Pencil size={12} />
+                    </button>
+                  )}
                 </td>
                 <td>
                   <button className="link-button" onClick={() => toggle(user)} disabled={busyId === user.id}>

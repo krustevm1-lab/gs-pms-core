@@ -292,6 +292,7 @@ export type UserAccount = {
   role: UserRole;
   active: boolean;
   has_action_password: boolean;
+  has_secondary_password: boolean;
 };
 
 export type BookingRequestStatus = "PENDING" | "APPROVED" | "REJECTED";

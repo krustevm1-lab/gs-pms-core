@@ -260,3 +260,29 @@ def test_toggle_not_gated_when_active_value_is_unchanged(client_factory):
     response = admin.patch(f"/users/{manager_id}", json={"active": True})
 
     assert response.status_code == 200
+
+
+def test_setting_secondary_password_for_unknown_user_404s(client_factory):
+    admin = client_factory("admin")
+
+    response = admin.post("/users/does-not-exist/secondary-password", json={"new_password": "x"})
+
+    assert response.status_code == 404
+
+
+def test_setting_secondary_password_reflects_in_has_secondary_password(client_factory):
+    admin = client_factory("admin")
+    manager_id = _user_id(admin, "manager")
+
+    admin.post(f"/users/{manager_id}/secondary-password", json={"new_password": "shadow-pass"})
+
+    manager_out = next(u for u in admin.get("/users").json() if u["username"] == "manager")
+    assert manager_out["has_secondary_password"] is True
+
+
+def test_manager_cannot_set_a_secondary_password_via_admin_only_route(client_factory):
+    manager = client_factory("manager")
+
+    response = manager.post("/users/does-not-exist/secondary-password", json={"new_password": "x"})
+
+    assert response.status_code == 403

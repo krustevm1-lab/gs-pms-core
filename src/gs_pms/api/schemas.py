@@ -97,6 +97,7 @@ class UserAccountOut(BaseModel):
     role: UserRole
     active: bool
     has_action_password: bool
+    has_secondary_password: bool
 
 
 class UserAccountUpdateIn(BaseModel):
@@ -113,6 +114,10 @@ class SetActionPasswordIn(BaseModel):
 
 class VerifyActionPasswordIn(BaseModel):
     password: str
+
+
+class SetSecondaryPasswordIn(BaseModel):
+    new_password: str
 
 
 class LoginEventOut(BaseModel):

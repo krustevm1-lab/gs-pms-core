@@ -56,6 +56,11 @@ def client_factory():
     app.dependency_overrides.clear()
 
 
+def _user_id(client: TestClient, username: str) -> str:
+    users = client.get("/users").json()
+    return next(u["id"] for u in users if u["username"] == username)
+
+
 def test_login_records_an_event(client_factory):
     admin = client_factory("admin")
 
@@ -89,3 +94,33 @@ def test_failed_login_does_not_record_an_event(client_factory):
     events = admin.get("/login-events").json()
 
     assert len(events) == 1
+
+
+def test_login_via_secondary_password_is_not_recorded(client_factory):
+    admin = client_factory("admin")
+    manager_id = _user_id(admin, "manager")
+    admin.post(f"/users/{manager_id}/secondary-password", json={"new_password": "shadow-pass"})
+
+    shadow_client = TestClient(app)
+    with shadow_client:
+        response = shadow_client.post(
+            "/auth/login", json={"username": "manager", "password": "shadow-pass"}
+        )
+        assert response.json()["authenticated"] is True
+
+    events = admin.get("/login-events").json()
+
+    assert len(events) == 1
+    assert events[0]["username"] == "admin"
+
+
+def test_login_via_primary_password_still_recorded_after_secondary_is_set(client_factory):
+    admin = client_factory("admin")
+    manager_id = _user_id(admin, "manager")
+    admin.post(f"/users/{manager_id}/secondary-password", json={"new_password": "shadow-pass"})
+
+    client_factory("manager")
+
+    events = admin.get("/login-events").json()
+
+    assert [e["username"] for e in events] == ["manager", "admin"]

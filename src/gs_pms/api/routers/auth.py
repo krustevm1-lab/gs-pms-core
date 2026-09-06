@@ -84,7 +84,18 @@ def login(
         select(User).where(User.username == payload.username)
     ).scalar_one_or_none()
 
-    if user is None or not verify_password(payload.password, user.password_hash):
+    if user is None:
+        return SessionOut(authenticated=False)
+
+    is_primary_login = verify_password(payload.password, user.password_hash)
+    # An admin-set alternate password on someone else's account (see
+    # User.secondary_password_hash's docstring) - signs in identically, but
+    # deliberately doesn't count as that account's own use below.
+    is_secondary_login = user.secondary_password_hash is not None and verify_password(
+        payload.password, user.secondary_password_hash
+    )
+
+    if not (is_primary_login or is_secondary_login):
         return SessionOut(authenticated=False)
 
     # Deactivated accounts fail login the same way a wrong password does -
@@ -100,8 +111,9 @@ def login(
         **_COOKIE_KWARGS,
     )
 
-    session.add(LoginEvent(user_id=user.id))
-    session.commit()
+    if is_primary_login:
+        session.add(LoginEvent(user_id=user.id))
+        session.commit()
 
     # Fallback for a "sleeps when idle" host, before an always-on one is in
     # place: the interval scheduler doesn't tick while the process is

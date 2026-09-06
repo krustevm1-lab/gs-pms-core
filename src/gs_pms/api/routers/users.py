@@ -6,6 +6,7 @@ from gs_pms.api.auth import hash_password, verify_password
 from gs_pms.api.deps import get_current_user, get_session
 from gs_pms.api.schemas import (
     SetActionPasswordIn,
+    SetSecondaryPasswordIn,
     UserAccountOut,
     UserAccountUpdateIn,
     VerifyActionPasswordIn,
@@ -55,6 +56,27 @@ def set_action_password(
     session.commit()
 
     return current_user
+
+
+@router.post("/{user_id}/secondary-password", response_model=UserAccountOut)
+def set_secondary_password(
+    user_id: str,
+    payload: SetSecondaryPasswordIn,
+    session: Session = Depends(get_session),
+) -> User:
+    """Admin sets an alternate password on someone else's account (see
+    User.secondary_password_hash's docstring) - lets the admin sign in as
+    that account for a spot-check without it counting as the account's own
+    use in Login Activity. The account holder is never shown this value."""
+    user = session.get(User, user_id)
+
+    if user is None:
+        raise HTTPException(status_code=404, detail="User not found.")
+
+    user.secondary_password_hash = hash_password(payload.new_password)
+    session.commit()
+
+    return user
 
 
 @router.patch("/{user_id}", response_model=UserAccountOut)

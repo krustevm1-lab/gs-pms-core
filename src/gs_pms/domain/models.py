@@ -502,11 +502,24 @@ class User(Base):
     # first" error rather than silently allowed through.
     action_password_hash: Mapped[str | None] = mapped_column(String, nullable=True)
 
+    # An alternate password an admin can set on someone else's account (e.g.
+    # Manager) to sign in as them without it counting as that account's own
+    # use - see auth.py's login(): a login via this password still succeeds
+    # normally, but is deliberately excluded from LoginEvent, so admin
+    # spot-checks don't inflate the real usage numbers Login Activity is
+    # for. Set via users.py's set_secondary_password, admin-only; the
+    # account it belongs to is never shown this value.
+    secondary_password_hash: Mapped[str | None] = mapped_column(String, nullable=True)
+
     created_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
 
     @property
     def has_action_password(self) -> bool:
         return self.action_password_hash is not None
+
+    @property
+    def has_secondary_password(self) -> bool:
+        return self.secondary_password_hash is not None
 
 
 class LoginEvent(Base):

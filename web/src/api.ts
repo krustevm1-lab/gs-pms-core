@@ -214,6 +214,13 @@ export function setActionPassword(newPassword: string): Promise<UserAccount> {
   });
 }
 
+export function setSecondaryPassword(userId: string, newPassword: string): Promise<UserAccount> {
+  return request(`/users/${userId}/secondary-password`, {
+    method: "POST",
+    body: JSON.stringify({ new_password: newPassword }),
+  });
+}
+
 export function verifyActionPassword(password: string): Promise<{ verified: boolean }> {
   return request("/users/me/verify-action-password", {
     method: "POST",

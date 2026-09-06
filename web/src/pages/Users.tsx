@@ -23,7 +23,6 @@ export default function Users() {
   const [unlockedPassword, setUnlockedPassword] = useState("");
   const [showReset, setShowReset] = useState(false);
 
-  const [showChangePassword, setShowChangePassword] = useState(false);
   const [newActionPassword, setNewActionPassword] = useState("");
   const [actionPasswordError, setActionPasswordError] = useState("");
   const [savingActionPassword, setSavingActionPassword] = useState(false);
@@ -74,7 +73,6 @@ export default function Users() {
     try {
       await setActionPassword(newActionPassword);
       setNewActionPassword("");
-      setShowChangePassword(false);
       setShowReset(false);
       setUnlockedPassword(newActionPassword);
       setUnlocked(true);
@@ -228,53 +226,6 @@ export default function Users() {
         Deactivating an account blocks it immediately — even a session that's already logged in gets
         signed out on its very next request, not just on the next login attempt.
       </p>
-
-      <section className="card">
-        {!showChangePassword ? (
-          <button className="link-button" onClick={() => setShowChangePassword(true)}>
-            <KeyRound size={13} />
-            Change confirmation password
-          </button>
-        ) : (
-          <>
-            <p className="eyebrow">
-              <KeyRound size={12} />
-              New confirmation password
-            </p>
-            <form className="form-grid" onSubmit={saveActionPassword}>
-              <label>
-                New confirmation password
-                <input
-                  type="password"
-                  value={newActionPassword}
-                  onChange={(e) => setNewActionPassword(e.target.value)}
-                  required
-                  minLength={4}
-                  autoComplete="new-password"
-                  autoFocus
-                />
-              </label>
-              <div className="button-row">
-                <button className="secondary" type="submit" disabled={savingActionPassword || !newActionPassword}>
-                  {savingActionPassword ? "Saving…" : "Save"}
-                </button>
-                <button
-                  className="secondary"
-                  type="button"
-                  onClick={() => {
-                    setShowChangePassword(false);
-                    setNewActionPassword("");
-                    setActionPasswordError("");
-                  }}
-                >
-                  Cancel
-                </button>
-              </div>
-            </form>
-            {actionPasswordError && <p className="error">{actionPasswordError}</p>}
-          </>
-        )}
-      </section>
 
       <section className="card">
         <table>

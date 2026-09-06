@@ -2,8 +2,9 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from gs_pms.api.auth import hash_password, verify_password
 from gs_pms.api.deps import get_current_user, get_session
-from gs_pms.api.schemas import UserAccountOut, UserAccountUpdateIn
+from gs_pms.api.schemas import SetActionPasswordIn, UserAccountOut, UserAccountUpdateIn
 from gs_pms.audit import record_audit_event
 from gs_pms.domain.enums import AuditAction
 from gs_pms.domain.models import User
@@ -14,6 +15,23 @@ router = APIRouter(prefix="/users", tags=["users"])
 @router.get("", response_model=list[UserAccountOut])
 def list_users(session: Session = Depends(get_session)) -> list[User]:
     return list(session.execute(select(User).order_by(User.username)).scalars().all())
+
+
+@router.post("/me/action-password", response_model=UserAccountOut)
+def set_action_password(
+    payload: SetActionPasswordIn,
+    session: Session = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+) -> User:
+    """Sets or replaces the caller's own confirmation password - a personal
+    second password (see User.action_password_hash's docstring), never
+    something one admin sets for another. No re-auth required beyond the
+    existing session: the caller is already inside an authenticated request,
+    same trust level as any other self-service account change."""
+    current_user.action_password_hash = hash_password(payload.new_password)
+    session.commit()
+
+    return current_user
 
 
 @router.patch("/{user_id}", response_model=UserAccountOut)
@@ -34,6 +52,20 @@ def update_user(
         raise HTTPException(status_code=400, detail="You can't deactivate your own account.")
 
     if user.active != payload.active:
+        # Confirmation is against the *acting* user's own action password,
+        # not the target account's - it's proving "this is really you at the
+        # keyboard," not authorizing the target account in any way.
+        if current_user.action_password_hash is None:
+            raise HTTPException(
+                status_code=400,
+                detail="Set your confirmation password first before deactivating or reactivating an account.",
+            )
+
+        if not payload.action_password or not verify_password(
+            payload.action_password, current_user.action_password_hash
+        ):
+            raise HTTPException(status_code=400, detail="Incorrect confirmation password.")
+
         before = user.active
         user.active = payload.active
         record_audit_event(

@@ -96,10 +96,19 @@ class UserAccountOut(BaseModel):
     display_name: str
     role: UserRole
     active: bool
+    has_action_password: bool
 
 
 class UserAccountUpdateIn(BaseModel):
     active: bool
+    # Required (and verified against the *acting* user's own
+    # action_password_hash, not the target account's) whenever this request
+    # actually flips `active` - see users.py's update_user.
+    action_password: str | None = None
+
+
+class SetActionPasswordIn(BaseModel):
+    new_password: str
 
 
 class ReservationOut(BaseModel):

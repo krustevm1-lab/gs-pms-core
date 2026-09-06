@@ -1,6 +1,6 @@
-import { Ban, CircleCheck } from "lucide-react";
+import { Ban, CircleCheck, KeyRound } from "lucide-react";
 import { useEffect, useState } from "react";
-import { getUsers, setUserActive } from "../api";
+import { getUsers, setActionPassword, setUserActive } from "../api";
 import { Avatar } from "../Avatar";
 import { SkeletonRows } from "../Skeleton";
 import { useToast } from "../toast";
@@ -11,23 +11,55 @@ export default function Users() {
   const [users, setUsers] = useState<UserAccount[] | null>(null);
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [pendingToggle, setPendingToggle] = useState<UserAccount | null>(null);
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [confirmError, setConfirmError] = useState("");
+  const [newActionPassword, setNewActionPassword] = useState("");
+  const [savingActionPassword, setSavingActionPassword] = useState(false);
 
-  useEffect(() => {
+  function load() {
     getUsers()
       .then(setUsers)
       .catch((err) => setError(err instanceof Error ? err.message : "Failed to load users."));
-  }, []);
+  }
 
-  async function toggle(user: UserAccount) {
-    setBusyId(user.id);
+  useEffect(load, []);
+
+  function openConfirm(user: UserAccount) {
+    setConfirmError("");
+    setConfirmPassword("");
+    setPendingToggle(user);
+  }
+
+  async function confirmToggle() {
+    if (!pendingToggle) return;
+
+    setBusyId(pendingToggle.id);
+    setConfirmError("");
     try {
-      const updated = await setUserActive(user.id, !user.active);
+      const updated = await setUserActive(pendingToggle.id, !pendingToggle.active, confirmPassword);
       setUsers((prev) => (prev ? prev.map((u) => (u.id === updated.id ? updated : u)) : prev));
       showToast(updated.active ? `${updated.display_name} can sign in again.` : `${updated.display_name}'s access has been cut off.`);
+      setPendingToggle(null);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : "Could not update this account.", "error");
+      setConfirmError(err instanceof Error ? err.message : "Could not update this account.");
     } finally {
       setBusyId(null);
+    }
+  }
+
+  async function saveActionPassword(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingActionPassword(true);
+    try {
+      await setActionPassword(newActionPassword);
+      setNewActionPassword("");
+      load();
+      showToast("Confirmation password saved.");
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Could not save confirmation password.", "error");
+    } finally {
+      setSavingActionPassword(false);
     }
   }
 
@@ -40,6 +72,33 @@ export default function Users() {
         Deactivating an account blocks it immediately — even a session that's already logged in gets
         signed out on its very next request, not just on the next login attempt.
       </p>
+
+      <section className="card">
+        <p className="eyebrow">
+          <KeyRound size={12} />
+          Confirmation password
+        </p>
+        <p className="subtitle">
+          A separate password from your login, re-entered every time you deactivate or reactivate an
+          account — a safeguard against an unattended session, not a login method of its own.
+        </p>
+        <form className="form-grid" onSubmit={saveActionPassword}>
+          <label>
+            {users?.find((u) => u.has_action_password) ? "New confirmation password" : "Set a confirmation password"}
+            <input
+              type="password"
+              value={newActionPassword}
+              onChange={(e) => setNewActionPassword(e.target.value)}
+              required
+              minLength={4}
+              autoComplete="new-password"
+            />
+          </label>
+          <button className="secondary" type="submit" disabled={savingActionPassword || !newActionPassword}>
+            {savingActionPassword ? "Saving…" : "Save"}
+          </button>
+        </form>
+      </section>
 
       <section className="card">
         {!users ? (
@@ -72,7 +131,7 @@ export default function Users() {
                   <td>
                     <button
                       className="link-button"
-                      onClick={() => toggle(user)}
+                      onClick={() => openConfirm(user)}
                       disabled={busyId === user.id}
                     >
                       {user.active ? (
@@ -94,6 +153,49 @@ export default function Users() {
           </table>
         )}
       </section>
+
+      {pendingToggle && (
+        <div className="modal-backdrop" onClick={() => setPendingToggle(null)}>
+          <div className="modal modal-compact" onClick={(e) => e.stopPropagation()}>
+            <button className="modal-close" onClick={() => setPendingToggle(null)}>
+              ×
+            </button>
+            <div className="modal-header">
+              <p className="eyebrow">Confirm</p>
+              <h2>
+                {pendingToggle.active ? "Deactivate" : "Reactivate"} {pendingToggle.display_name}?
+              </h2>
+            </div>
+            <form
+              className="modal-guest-edit"
+              onSubmit={(e) => {
+                e.preventDefault();
+                confirmToggle();
+              }}
+            >
+              <label>
+                Enter your confirmation password
+                <input
+                  type="password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  autoFocus
+                  autoComplete="off"
+                />
+              </label>
+              {confirmError && <p className="error">{confirmError}</p>}
+              <div className="button-row" style={{ marginTop: 10 }}>
+                <button className="primary" type="submit" disabled={busyId === pendingToggle.id || !confirmPassword}>
+                  {busyId === pendingToggle.id ? "Confirming…" : "Confirm"}
+                </button>
+                <button className="secondary" type="button" onClick={() => setPendingToggle(null)}>
+                  Cancel
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

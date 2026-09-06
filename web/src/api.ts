@@ -195,8 +195,18 @@ export function getUsers(): Promise<UserAccount[]> {
   return request("/users");
 }
 
-export function setUserActive(id: string, active: boolean): Promise<UserAccount> {
-  return request(`/users/${id}`, { method: "PATCH", body: JSON.stringify({ active }) });
+export function setUserActive(id: string, active: boolean, actionPassword: string): Promise<UserAccount> {
+  return request(`/users/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify({ active, action_password: actionPassword }),
+  });
+}
+
+export function setActionPassword(newPassword: string): Promise<UserAccount> {
+  return request("/users/me/action-password", {
+    method: "POST",
+    body: JSON.stringify({ new_password: newPassword }),
+  });
 }
 
 export function getGuests(): Promise<Guest[]> {

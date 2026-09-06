@@ -64,6 +64,23 @@ def _user_id(client: TestClient, username: str) -> str:
     return next(u["id"] for u in users if u["username"] == username)
 
 
+ACTION_PASSWORD = "confirm-me-123"
+
+
+def _with_action_password(client: TestClient) -> TestClient:
+    """Deactivate/reactivate now requires the *acting* user's own
+    confirmation password (see User.action_password_hash) - most tests here
+    are about the toggle behavior itself, not this gate, so they set one up
+    first via this helper rather than repeating it inline."""
+    response = client.post("/users/me/action-password", json={"new_password": ACTION_PASSWORD})
+    assert response.status_code == 200, response.json()
+    return client
+
+
+def _toggle(client: TestClient, user_id: str, active: bool, password: str = ACTION_PASSWORD):
+    return client.patch(f"/users/{user_id}", json={"active": active, "action_password": password})
+
+
 def test_admin_can_list_users(client_factory):
     admin = client_factory("admin")
 
@@ -72,6 +89,7 @@ def test_admin_can_list_users(client_factory):
     assert response.status_code == 200
     usernames = {u["username"] for u in response.json()}
     assert usernames == {"manager", "admin"}
+    assert all(u["has_action_password"] is False for u in response.json())
 
 
 def test_manager_is_blocked_from_users_endpoint(client_factory):
@@ -81,14 +99,14 @@ def test_manager_is_blocked_from_users_endpoint(client_factory):
 
 
 def test_deactivating_manager_blocks_their_existing_session_immediately(client_factory):
-    admin = client_factory("admin")
+    admin = _with_action_password(client_factory("admin"))
     manager = client_factory("manager")
 
     # Manager can use the app before being deactivated.
     assert manager.get("/apartments").status_code == 200
 
     manager_id = _user_id(admin, "manager")
-    response = admin.patch(f"/users/{manager_id}", json={"active": False})
+    response = _toggle(admin, manager_id, False)
 
     assert response.status_code == 200
     assert response.json()["active"] is False
@@ -99,22 +117,22 @@ def test_deactivating_manager_blocks_their_existing_session_immediately(client_f
 
 
 def test_reactivating_restores_access(client_factory):
-    admin = client_factory("admin")
+    admin = _with_action_password(client_factory("admin"))
     manager = client_factory("manager")
 
     manager_id = _user_id(admin, "manager")
-    admin.patch(f"/users/{manager_id}", json={"active": False})
+    _toggle(admin, manager_id, False)
     assert manager.get("/apartments").status_code == 401
 
-    admin.patch(f"/users/{manager_id}", json={"active": True})
+    _toggle(admin, manager_id, True)
 
     assert manager.get("/apartments").status_code == 200
 
 
 def test_deactivated_account_cannot_log_in(client_factory):
-    admin = client_factory("admin")
+    admin = _with_action_password(client_factory("admin"))
     manager_id = _user_id(admin, "manager")
-    admin.patch(f"/users/{manager_id}", json={"active": False})
+    _toggle(admin, manager_id, False)
 
     fresh_client = TestClient(app)
     with fresh_client:
@@ -126,21 +144,79 @@ def test_deactivated_account_cannot_log_in(client_factory):
 
 
 def test_admin_cannot_deactivate_their_own_account(client_factory):
-    admin = client_factory("admin")
+    admin = _with_action_password(client_factory("admin"))
     admin_id = _user_id(admin, "admin")
 
-    response = admin.patch(f"/users/{admin_id}", json={"active": False})
+    response = _toggle(admin, admin_id, False)
 
     assert response.status_code == 400
 
 
 def test_toggling_access_writes_an_audit_entry(client_factory):
-    admin = client_factory("admin")
+    admin = _with_action_password(client_factory("admin"))
     manager_id = _user_id(admin, "manager")
 
-    admin.patch(f"/users/{manager_id}", json={"active": False})
+    _toggle(admin, manager_id, False)
 
     entries = admin.get("/audit").json()
     entry = next(e for e in entries if e["action"] == "USER_ACCESS_TOGGLED")
     assert "Deactivated" in entry["summary"]
     assert entry["actor"] == "Admin"
+
+
+def test_deactivating_without_an_action_password_set_is_refused(client_factory):
+    admin = client_factory("admin")
+    manager_id = _user_id(admin, "manager")
+
+    response = admin.patch(f"/users/{manager_id}", json={"active": False, "action_password": "anything"})
+
+    assert response.status_code == 400
+    assert "confirmation password" in response.json()["detail"].lower()
+
+
+def test_deactivating_with_wrong_action_password_is_refused(client_factory):
+    admin = _with_action_password(client_factory("admin"))
+    manager_id = _user_id(admin, "manager")
+
+    response = _toggle(admin, manager_id, False, password="not-the-right-one")
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Incorrect confirmation password."
+    # Refused, not applied.
+    assert next(u for u in admin.get("/users").json() if u["id"] == manager_id)["active"] is True
+
+
+def test_deactivating_with_missing_action_password_is_refused(client_factory):
+    admin = _with_action_password(client_factory("admin"))
+    manager_id = _user_id(admin, "manager")
+
+    response = admin.patch(f"/users/{manager_id}", json={"active": False})
+
+    assert response.status_code == 400
+
+
+def test_setting_action_password_reflects_in_has_action_password(client_factory):
+    admin = _with_action_password(client_factory("admin"))
+
+    admin_out = next(u for u in admin.get("/users").json() if u["username"] == "admin")
+
+    assert admin_out["has_action_password"] is True
+
+
+def test_manager_cannot_set_action_password_via_admin_only_route(client_factory):
+    manager = client_factory("manager")
+
+    response = manager.post("/users/me/action-password", json={"new_password": "whatever"})
+
+    assert response.status_code == 403
+
+
+def test_toggle_not_gated_when_active_value_is_unchanged(client_factory):
+    """PATCHing with the same active value it already has isn't a real
+    toggle - no reason to demand the confirmation password for a no-op."""
+    admin = client_factory("admin")
+    manager_id = _user_id(admin, "manager")
+
+    response = admin.patch(f"/users/{manager_id}", json={"active": True})
+
+    assert response.status_code == 200

@@ -493,4 +493,17 @@ class User(Base):
     # blocking the next login) means checking this on every single request.
     active: Mapped[bool] = mapped_column(default=True)
 
+    # A second, separate password (never the login password) a user sets for
+    # themselves and must re-enter to confirm deactivating/reactivating any
+    # account - a step-up confirmation against an unattended unlocked
+    # session, not an auth mechanism of its own. Nullable: nobody has one
+    # until they explicitly set it (see users.py's set_action_password),
+    # and a user without one is refused deactivation with a clear "set it
+    # first" error rather than silently allowed through.
+    action_password_hash: Mapped[str | None] = mapped_column(String, nullable=True)
+
     created_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+    @property
+    def has_action_password(self) -> bool:
+        return self.action_password_hash is not None

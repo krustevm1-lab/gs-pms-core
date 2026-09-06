@@ -202,10 +202,10 @@ export function setUserActive(id: string, active: boolean, actionPassword: strin
   });
 }
 
-export function setActionPassword(newPassword: string, currentPassword?: string): Promise<UserAccount> {
+export function setActionPassword(newPassword: string): Promise<UserAccount> {
   return request("/users/me/action-password", {
     method: "POST",
-    body: JSON.stringify({ new_password: newPassword, current_password: currentPassword }),
+    body: JSON.stringify({ new_password: newPassword }),
   });
 }
 

@@ -109,9 +109,6 @@ class UserAccountUpdateIn(BaseModel):
 
 class SetActionPasswordIn(BaseModel):
     new_password: str
-    # Required whenever the caller already has one set - see users.py's
-    # set_action_password for why this can't be skipped.
-    current_password: str | None = None
 
 
 class ReservationOut(BaseModel):

@@ -211,6 +211,39 @@ def test_manager_cannot_set_action_password_via_admin_only_route(client_factory)
     assert response.status_code == 403
 
 
+def test_changing_an_existing_action_password_requires_the_current_one(client_factory):
+    """The exact hole a hijacked/unattended session must not have: without
+    this check, anyone at that session could silently overwrite the
+    confirmation password with one of their own choosing and defeat the
+    whole safeguard."""
+    admin = _with_action_password(client_factory("admin"))
+
+    response = admin.post("/users/me/action-password", json={"new_password": "a-new-one"})
+
+    assert response.status_code == 400
+    assert "current confirmation password" in response.json()["detail"].lower()
+
+    manager_id = _user_id(admin, "manager")
+    still_the_old_one = _toggle(admin, manager_id, False, password="a-new-one")
+    assert still_the_old_one.status_code == 400
+    assert _toggle(admin, manager_id, False, password=ACTION_PASSWORD).status_code == 200
+
+
+def test_changing_an_existing_action_password_with_the_right_current_one_succeeds(client_factory):
+    admin = _with_action_password(client_factory("admin"))
+
+    response = admin.post(
+        "/users/me/action-password",
+        json={"new_password": "a-new-one", "current_password": ACTION_PASSWORD},
+    )
+
+    assert response.status_code == 200
+
+    manager_id = _user_id(admin, "manager")
+    assert _toggle(admin, manager_id, False, password=ACTION_PASSWORD).status_code == 400
+    assert _toggle(admin, manager_id, False, password="a-new-one").status_code == 200
+
+
 def test_toggle_not_gated_when_active_value_is_unchanged(client_factory):
     """PATCHing with the same active value it already has isn't a real
     toggle - no reason to demand the confirmation password for a no-op."""

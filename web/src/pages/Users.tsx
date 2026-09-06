@@ -1,6 +1,6 @@
 import { Ban, CircleCheck, KeyRound } from "lucide-react";
 import { useEffect, useState } from "react";
-import { getUsers, setActionPassword, setUserActive } from "../api";
+import { getSession, getUsers, setActionPassword, setUserActive } from "../api";
 import { Avatar } from "../Avatar";
 import { SkeletonRows } from "../Skeleton";
 import { useToast } from "../toast";
@@ -9,12 +9,15 @@ import type { UserAccount } from "../types";
 export default function Users() {
   const showToast = useToast();
   const [users, setUsers] = useState<UserAccount[] | null>(null);
+  const [selfId, setSelfId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [pendingToggle, setPendingToggle] = useState<UserAccount | null>(null);
   const [confirmPassword, setConfirmPassword] = useState("");
   const [confirmError, setConfirmError] = useState("");
+  const [currentActionPassword, setCurrentActionPassword] = useState("");
   const [newActionPassword, setNewActionPassword] = useState("");
+  const [actionPasswordError, setActionPasswordError] = useState("");
   const [savingActionPassword, setSavingActionPassword] = useState(false);
 
   function load() {
@@ -24,6 +27,11 @@ export default function Users() {
   }
 
   useEffect(load, []);
+  useEffect(() => {
+    getSession().then((result) => setSelfId(result.user?.id ?? null));
+  }, []);
+
+  const self = users?.find((u) => u.id === selfId) ?? null;
 
   function openConfirm(user: UserAccount) {
     setConfirmError("");
@@ -51,13 +59,15 @@ export default function Users() {
   async function saveActionPassword(e: React.FormEvent) {
     e.preventDefault();
     setSavingActionPassword(true);
+    setActionPasswordError("");
     try {
-      await setActionPassword(newActionPassword);
+      await setActionPassword(newActionPassword, currentActionPassword || undefined);
+      setCurrentActionPassword("");
       setNewActionPassword("");
       load();
       showToast("Confirmation password saved.");
     } catch (err) {
-      showToast(err instanceof Error ? err.message : "Could not save confirmation password.", "error");
+      setActionPasswordError(err instanceof Error ? err.message : "Could not save confirmation password.");
     } finally {
       setSavingActionPassword(false);
     }
@@ -83,8 +93,20 @@ export default function Users() {
           account — a safeguard against an unattended session, not a login method of its own.
         </p>
         <form className="form-grid" onSubmit={saveActionPassword}>
+          {self?.has_action_password && (
+            <label>
+              Current confirmation password
+              <input
+                type="password"
+                value={currentActionPassword}
+                onChange={(e) => setCurrentActionPassword(e.target.value)}
+                required
+                autoComplete="current-password"
+              />
+            </label>
+          )}
           <label>
-            {users?.find((u) => u.has_action_password) ? "New confirmation password" : "Set a confirmation password"}
+            {self?.has_action_password ? "New confirmation password" : "Set a confirmation password"}
             <input
               type="password"
               value={newActionPassword}
@@ -98,6 +120,7 @@ export default function Users() {
             {savingActionPassword ? "Saving…" : "Save"}
           </button>
         </form>
+        {actionPasswordError && <p className="error">{actionPasswordError}</p>}
       </section>
 
       <section className="card">

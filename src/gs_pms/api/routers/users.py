@@ -25,9 +25,24 @@ def set_action_password(
 ) -> User:
     """Sets or replaces the caller's own confirmation password - a personal
     second password (see User.action_password_hash's docstring), never
-    something one admin sets for another. No re-auth required beyond the
-    existing session: the caller is already inside an authenticated request,
-    same trust level as any other self-service account change."""
+    something one admin sets for another.
+
+    Once one is already set, changing it requires the current one: without
+    this, the confirmation password is worthless as a safeguard against an
+    unattended/hijacked session - anyone at that session could just overwrite
+    it with a password of their own choosing and defeat the whole point.
+    First-time setup (no existing hash) needs no current password, since
+    there's nothing yet to prove knowledge of.
+    """
+    if current_user.action_password_hash is not None:
+        if not payload.current_password or not verify_password(
+            payload.current_password, current_user.action_password_hash
+        ):
+            raise HTTPException(
+                status_code=400,
+                detail="Enter your current confirmation password to change it.",
+            )
+
     current_user.action_password_hash = hash_password(payload.new_password)
     session.commit()
 

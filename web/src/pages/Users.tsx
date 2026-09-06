@@ -21,6 +21,7 @@ export default function Users() {
   const [gateError, setGateError] = useState("");
   const [verifying, setVerifying] = useState(false);
   const [unlockedPassword, setUnlockedPassword] = useState("");
+  const [showReset, setShowReset] = useState(false);
 
   const [showChangePassword, setShowChangePassword] = useState(false);
   const [newActionPassword, setNewActionPassword] = useState("");
@@ -74,7 +75,9 @@ export default function Users() {
       await setActionPassword(newActionPassword);
       setNewActionPassword("");
       setShowChangePassword(false);
+      setShowReset(false);
       setUnlockedPassword(newActionPassword);
+      setUnlocked(true);
       load();
       showToast("Confirmation password saved.");
     } catch (err) {
@@ -145,22 +148,74 @@ export default function Users() {
             Confirmation password required
           </p>
           <p className="subtitle">This page stays locked until the confirmation password is entered.</p>
-          <form className="form-grid" onSubmit={submitGate}>
-            <label>
-              Confirmation password
-              <input
-                type="password"
-                value={gateInput}
-                onChange={(e) => setGateInput(e.target.value)}
-                autoFocus
-                autoComplete="off"
-              />
-            </label>
-            <button className="primary" type="submit" disabled={verifying || !gateInput}>
-              {verifying ? "Checking…" : "Unlock"}
-            </button>
-          </form>
-          {gateError && <p className="error">{gateError}</p>}
+
+          {!showReset ? (
+            <>
+              <form className="form-grid" onSubmit={submitGate}>
+                <label>
+                  Confirmation password
+                  <input
+                    type="password"
+                    value={gateInput}
+                    onChange={(e) => setGateInput(e.target.value)}
+                    autoFocus
+                    autoComplete="off"
+                  />
+                </label>
+                <button className="primary" type="submit" disabled={verifying || !gateInput}>
+                  {verifying ? "Checking…" : "Unlock"}
+                </button>
+              </form>
+              {gateError && <p className="error">{gateError}</p>}
+              <p className="subtitle" style={{ marginTop: 12 }}>
+                Don't remember it?{" "}
+                <button
+                  className="link-button"
+                  style={{ display: "inline", padding: 0 }}
+                  onClick={() => {
+                    setShowReset(true);
+                    setGateError("");
+                  }}
+                >
+                  Set a new one
+                </button>
+              </p>
+            </>
+          ) : (
+            <>
+              <form className="form-grid" onSubmit={saveActionPassword}>
+                <label>
+                  New confirmation password
+                  <input
+                    type="password"
+                    value={newActionPassword}
+                    onChange={(e) => setNewActionPassword(e.target.value)}
+                    required
+                    minLength={4}
+                    autoComplete="new-password"
+                    autoFocus
+                  />
+                </label>
+                <div className="button-row">
+                  <button className="primary" type="submit" disabled={savingActionPassword || !newActionPassword}>
+                    {savingActionPassword ? "Saving…" : "Save and unlock"}
+                  </button>
+                  <button
+                    className="secondary"
+                    type="button"
+                    onClick={() => {
+                      setShowReset(false);
+                      setNewActionPassword("");
+                      setActionPasswordError("");
+                    }}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+              {actionPasswordError && <p className="error">{actionPasswordError}</p>}
+            </>
+          )}
         </section>
       </div>
     );

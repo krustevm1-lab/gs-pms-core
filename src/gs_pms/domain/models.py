@@ -507,3 +507,21 @@ class User(Base):
     @property
     def has_action_password(self) -> bool:
         return self.action_password_hash is not None
+
+
+class LoginEvent(Base):
+    """One row per successful login - lets an admin see how often an
+    account (typically the shared Manager login) is actually being used,
+    separate from AuditLogEntry (see audit.py's module docstring: that log
+    is scoped to manual business decisions, and a login happening every day
+    would just be machine-noise volume diluting it, the exact thing it's
+    designed to avoid). Append-only, never updated - a login either
+    happened or it didn't."""
+
+    __tablename__ = "login_events"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=_uuid)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+    user: Mapped[User] = relationship()

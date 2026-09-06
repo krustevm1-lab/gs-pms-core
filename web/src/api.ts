@@ -14,6 +14,7 @@ import type {
   GmailSyncResult,
   Guest,
   GuestUpdateInput,
+  LoginEvent,
   OversightSummary,
   OwnerAccount,
   OwnerLedgerGroup,
@@ -177,6 +178,10 @@ export function getDashboardSummary(): Promise<DashboardSummary> {
 
 export function getAuditLog(): Promise<AuditLogEntry[]> {
   return request("/audit");
+}
+
+export function getLoginEvents(): Promise<LoginEvent[]> {
+  return request("/login-events");
 }
 
 export function getSharedQueue(): Promise<SharedQueueItem[]> {

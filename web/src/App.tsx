@@ -6,6 +6,7 @@ import {
   Crown,
   History,
   Inbox,
+  KeyRound,
   LayoutDashboard,
   Layers,
   LogOut,
@@ -36,6 +37,7 @@ import Housekeeping from "./pages/Housekeeping";
 import HousekeepingCleaner from "./pages/HousekeepingCleaner";
 import KammReview from "./pages/KammReview";
 import Login from "./pages/Login";
+import LoginActivity from "./pages/LoginActivity";
 import Oversight from "./pages/Oversight";
 import OwnerLogin from "./pages/OwnerLogin";
 import OwnerPortal from "./pages/OwnerPortal";
@@ -192,6 +194,12 @@ function AuthenticatedApp() {
               Users
             </NavLink>
           )}
+          {isAdmin && (
+            <NavLink to="/login-activity" className={navLinkClass}>
+              <KeyRound size={16} />
+              Login Activity
+            </NavLink>
+          )}
         </nav>
 
         <div className="sidebar-user">
@@ -263,6 +271,14 @@ function AuthenticatedApp() {
             element={
               <AdminRoute>
                 <Users />
+              </AdminRoute>
+            }
+          />
+          <Route
+            path="/login-activity"
+            element={
+              <AdminRoute>
+                <LoginActivity />
               </AdminRoute>
             }
           />

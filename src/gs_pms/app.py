@@ -30,6 +30,7 @@ from gs_pms.api.routers import (  # noqa: E402
     housekeeping,
     housekeeping_cleaner,
     kamm_review,
+    login_events,
     oversight,
     owner_accounts,
     owner_auth,
@@ -119,6 +120,7 @@ app.include_router(gmail_sync.router, dependencies=_protected)
 app.include_router(oversight.router, dependencies=_admin_only)
 app.include_router(sync_runs.router, dependencies=_admin_only)
 app.include_router(users.router, dependencies=_admin_only)
+app.include_router(login_events.router, dependencies=_admin_only)
 app.include_router(booking_requests.router, dependencies=_protected)
 app.include_router(owner_ledger.router, dependencies=_protected)
 app.include_router(owner_accounts.router, dependencies=_admin_only)

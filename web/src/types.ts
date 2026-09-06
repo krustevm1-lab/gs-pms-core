@@ -148,6 +148,14 @@ export type AuditLogEntry = {
   created_at: string;
 };
 
+export type LoginEvent = {
+  id: string;
+  username: string;
+  display_name: string;
+  role: UserRole;
+  created_at: string;
+};
+
 export type SharedDecision = "AUTO_ASSIGN" | "REVIEW" | "CONFLICT";
 
 export type SharedApartmentOption = {

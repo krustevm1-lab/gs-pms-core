@@ -14,7 +14,7 @@ from gs_pms.api.auth import (
 )
 from gs_pms.api.deps import get_session
 from gs_pms.domain.enums import UserRole
-from gs_pms.domain.models import User
+from gs_pms.domain.models import LoginEvent, User
 from gs_pms.scheduler import run_all_syncs_if_stale
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -99,6 +99,9 @@ def login(
         max_age=SESSION_DURATION_SECONDS,
         **_COOKIE_KWARGS,
     )
+
+    session.add(LoginEvent(user_id=user.id))
+    session.commit()
 
     # Fallback for a "sleeps when idle" host, before an always-on one is in
     # place: the interval scheduler doesn't tick while the process is

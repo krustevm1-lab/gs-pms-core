@@ -115,6 +115,16 @@ class VerifyActionPasswordIn(BaseModel):
     password: str
 
 
+class LoginEventOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    username: str
+    display_name: str
+    role: UserRole
+    created_at: datetime.datetime
+
+
 class ReservationOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
